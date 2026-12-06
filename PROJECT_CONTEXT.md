@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 3 concluída (Módulo MIDI, `NAudioMidiService` e Painel de Teste Manual)  
+> **Status do Projeto:** Etapa 4A concluída (Persistência de Mapeamentos e SyncEngine) e validada por testes.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 
