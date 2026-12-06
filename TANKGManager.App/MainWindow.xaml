@@ -472,8 +472,17 @@
             </Grid>
         </Border>
 
+        <!-- Painel Sincronização & Quick Mapping -->
+        <Border x:Name="SyncMappingPanel" Grid.Row="2" Grid.Column="0" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,1,0" Padding="14,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ComboBox SelectedItem="{Binding CurrentMode}" ItemsSource="{Binding SyncModes}" Width="100" Margin="0,0,6,0" Background="#181818" Foreground="#FFFFFF" />
+                <Button Content="Marcar (M)" Command="{Binding CaptureQuickTimestampCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="0,0,6,0" />
+                <Button Content="Preset 0ms" Command="{Binding AddInitialPresetCommand}" Style="{StaticResource SmallTrackButtonStyle}" />
+            </StackPanel>
+        </Border>
+        
         <!-- Painel MIDI -->
-        <Border x:Name="MidiPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
+        <Border x:Name="MidiPanel" Grid.Row="2" Grid.Column="1" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="MIDI TANK-G:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
                 

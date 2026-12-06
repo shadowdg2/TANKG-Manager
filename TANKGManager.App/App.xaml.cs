@@ -46,6 +46,10 @@ public partial class App : Application
             _midiService = new NAudioMidiService();
             _midiViewModel = new MidiViewModel(_midiService);
 
+            var mappingRepository = new SqliteMappingRepository(connectionFactory);
+            var syncEngine = new SyncEngine(_midiService, mappingRepository);
+            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, _playerViewModel);
+
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,
                 setlistRepository,
@@ -57,7 +61,8 @@ public partial class App : Application
             var mainWindow = new MainWindow
             {
                 DataContext = libraryViewModel,
-                MidiViewModel = _midiViewModel // Injeção extra para a UI
+                MidiViewModel = _midiViewModel, // Injeção extra para a UI
+                SyncMappingViewModel = syncMappingViewModel
             };
             MainWindow = mainWindow;
             mainWindow.Show();

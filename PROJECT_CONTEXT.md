@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 4A concluída (Persistência de Mapeamentos e SyncEngine) e validada por testes.  
+> **Status do Projeto:** Etapa 4 concluída (4A e 4B - Persistência, SyncEngine e Quick Mapping UI).  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 

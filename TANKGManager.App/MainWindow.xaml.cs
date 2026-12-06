@@ -20,6 +20,12 @@ public partial class MainWindow : Window
         set => MidiPanel.DataContext = value;
     }
 
+    public SyncMappingViewModel? SyncMappingViewModel
+    {
+        get => SyncMappingPanel.DataContext as SyncMappingViewModel;
+        set => SyncMappingPanel.DataContext = value;
+    }
+
     public MainWindow()
     {
         InitializeComponent();
@@ -38,6 +44,9 @@ public partial class MainWindow : Window
         if (DataContext is LibraryViewModel libraryVm)
         {
             libraryVm.PlayerViewModel?.UpdateProgress();
+            
+            // Atualizar Sincronização
+            SyncMappingViewModel?.UpdateSyncPosition();
         }
     }
 
