@@ -16,12 +16,41 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="90" />
-            <RowDefinition Height="28" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+
+        <!-- Barra Lateral de Navegação (Agora com painel de Sync integrado) -->
+        <Border Grid.Row="0" Grid.Column="0" Background="#000000" BorderBrush="#242424" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Padding="14,16">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="TANK-G Manager" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" Margin="4,0,0,4" />
+                            <TextBlock Text="Biblioteca Musical" FontSize="12" Foreground="#B3B3B3" Margin="4,0,0,16" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Área Principal (Resto da Grid) -->
+        <Grid Grid.Row="0" Grid.Column="1" Background="#121212">
+            <!-- ... -->
+        </Grid>
+
+        <!-- Barra de Reprodução (Resto da Grid) -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#181818" BorderBrush="#282828" BorderThickness="0,1,0,1" DataContext="{Binding PlayerViewModel}">
+            <!-- ... -->
+        </Border>
 
         <!-- Barra Lateral de Navegação -->
         <Border Grid.Row="0" Grid.Column="0" Background="#000000" Padding="14,16" BorderBrush="#242424" BorderThickness="0,0,1,0">
@@ -185,19 +214,20 @@
                                             Width="28"
                                             Height="28" />
 
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-
+                                    <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <Border Background="#7A1F1F"
-                                                CornerRadius="4"
-                                                Padding="6,2"
-                                                Margin="8,0,0,0"
-                                                Visibility="{Binding IsOffline, Converter={StaticResource BoolToVisibility}}">
-                                            <TextBlock Text="MÍDIA OFFLINE" FontSize="10" FontWeight="Bold" Foreground="#FFD6D6" />
-                                        </Border>
+                                        <TextBlock Text="{Binding Artist}" Foreground="#B3B3B3" FontSize="11" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
 
-                                    <TextBlock Grid.Column="2" Text="{Binding Artist}" Foreground="#B3B3B3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0" />
+                                    <Border Grid.Column="2" Background="#7A1F1F"
+                                            CornerRadius="4"
+                                            Padding="6,2"
+                                            Margin="140,0,0,0"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsOffline, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="MÍDIA OFFLINE" FontSize="10" FontWeight="Bold" Foreground="#FFD6D6" />
+                                    </Border>
                                     <TextBlock Grid.Column="3" Text="{Binding Album}" Foreground="#B3B3B3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0" />
                                     <TextBlock Grid.Column="4" Text="{Binding DurationDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
 
@@ -452,15 +482,9 @@
                               DisplayMemberPath="Name"
                               Width="130" 
                               Height="26"
-                              Background="#282828"
-                              Foreground="#FFFFFF"
                               BorderThickness="0"
                               VerticalContentAlignment="Center"
-                              Margin="0,0,6,0">
-                        <ComboBox.Resources>
-                            <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#282828" />
-                        </ComboBox.Resources>
-                    </ComboBox>
+                              Margin="0,0,6,0" />
                     
                     <Button Content="↻" 
                             Command="{Binding RefreshOutputDevicesCommand}" 
@@ -473,23 +497,23 @@
         </Border>
 
         <!-- Painel Sincronização & Quick Mapping -->
-        <Border x:Name="SyncMappingPanel" Grid.Row="2" Grid.Column="0" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,1,0" Padding="14,0">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <ComboBox SelectedItem="{Binding CurrentMode}" ItemsSource="{Binding SyncModes}" Width="100" Margin="0,0,6,0" Background="#181818" Foreground="#FFFFFF" />
+        <Border x:Name="SyncMappingPanel" Grid.Row="2" Grid.Column="0" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,1,0" Padding="10,0">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ComboBox SelectedItem="{Binding CurrentMode}" ItemsSource="{Binding SyncModes}" Width="120" Margin="0,0,6,0" />
                 <Button Content="Marcar (M)" Command="{Binding CaptureQuickTimestampCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="0,0,6,0" />
                 <Button Content="Preset 0ms" Command="{Binding AddInitialPresetCommand}" Style="{StaticResource SmallTrackButtonStyle}" />
-            </StackPanel>
+            </WrapPanel>
         </Border>
         
         <!-- Painel MIDI -->
         <Border x:Name="MidiPanel" Grid.Row="2" Grid.Column="1" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="MIDI TANK-G:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
                 
                 <ComboBox ItemsSource="{Binding OutputDevices}" 
                           SelectedItem="{Binding SelectedDevice}" 
                           DisplayMemberPath="Name" 
-                          Width="150" Height="22" Background="#181818" Foreground="#FFFFFF" Margin="0,0,6,0" />
+                          Width="150" Height="22" Margin="0,0,6,0" />
                 
                 <Button Content="↻" Command="{Binding RefreshDevicesCommand}" Style="{StaticResource SmallTrackButtonStyle}" Width="24" Height="22" />
                 <Button Content="Conectar" Command="{Binding ConnectCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="6,0" Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVisibility}}" />
@@ -509,7 +533,7 @@
                 <Button Content="Enviar Preset" Command="{Binding SendTestPresetCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="22" Padding="8,0" />
                 
                 <TextBlock Text="{Binding StatusMessage}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="20,0,0,0" />
-            </StackPanel>
+            </WrapPanel>
         </Border>
     </Grid>
 </Window>

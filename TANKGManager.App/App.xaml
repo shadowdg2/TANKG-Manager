@@ -8,6 +8,21 @@
         
         <local:BoolToTextConverter x:Key="BoolToTextConverter" />
 
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#000000" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#333333" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Background" Value="#000000" />
+                        <Setter Property="Foreground" Value="#FFFFFF" />
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="Button" x:Key="ActionButtonStyle">
 
             <Setter Property="Background" Value="#2A2A2A" />
@@ -71,7 +86,7 @@
                                     <RepeatButton>
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Background="#1DB954" Height="4" CornerRadius="2" />
+                                                <Border Background="#1DB954" Height="4" CornerRadius="2,0,0,2" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
