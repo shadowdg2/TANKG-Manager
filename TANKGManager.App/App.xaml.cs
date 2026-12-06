@@ -17,6 +17,8 @@ public partial class App : Application
 {
     private IAudioEngine? _audioEngine;
     private PlayerViewModel? _playerViewModel;
+    private IMidiService? _midiService;
+    private MidiViewModel? _midiViewModel;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -41,6 +43,8 @@ public partial class App : Application
 
             _audioEngine = new NAudioEngine();
             _playerViewModel = new PlayerViewModel(_audioEngine);
+            _midiService = new NAudioMidiService();
+            _midiViewModel = new MidiViewModel(_midiService);
 
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,
@@ -52,7 +56,8 @@ public partial class App : Application
 
             var mainWindow = new MainWindow
             {
-                DataContext = libraryViewModel
+                DataContext = libraryViewModel,
+                MidiViewModel = _midiViewModel // Injeção extra para a UI
             };
             MainWindow = mainWindow;
             mainWindow.Show();
@@ -74,6 +79,9 @@ public partial class App : Application
     {
         _playerViewModel?.Dispose();
         _audioEngine?.Dispose();
+        _midiViewModel?.Dispose();
+        _midiService?.Dispose();
         base.OnExit(e);
     }
 }
+

@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 2 concluída (2A: Motor de áudio NAudio/WASAPI; 2B: PlayerViewModel e Barra de Reprodução WPF)  
+> **Status do Projeto:** Etapa 3 concluída (Módulo MIDI, `NAudioMidiService` e Painel de Teste Manual)  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 

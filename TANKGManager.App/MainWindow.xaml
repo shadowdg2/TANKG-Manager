@@ -430,10 +430,10 @@
                                 VerticalAlignment="Center"
                                 IsMoveToPointEnabled="True"
                                 Style="{StaticResource SpotifySliderStyle}"
-                                Slider.PreviewMouseDown="PlaybackSlider_PreviewMouseDown"
-                                Slider.PreviewMouseUp="PlaybackSlider_PreviewMouseUp"
-                                Thumb.DragStarted="PlaybackSlider_DragStarted"
-                                Thumb.DragCompleted="PlaybackSlider_DragCompleted" />
+                                 PreviewMouseDown="PlaybackSlider_PreviewMouseDown"
+                                 PreviewMouseUp="PlaybackSlider_PreviewMouseUp"
+                                 Thumb.DragStarted="PlaybackSlider_DragStarted"
+                                 Thumb.DragCompleted="PlaybackSlider_DragCompleted" />
                         
                         <TextBlock Grid.Column="2" Text="{Binding FormattedTotalDuration}" Foreground="#B3B3B3" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
@@ -472,13 +472,35 @@
             </Grid>
         </Border>
 
-        <!-- Barra de Status -->
-        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#121212" Padding="14,0">
-            <TextBlock Text="{Binding StatusMessage}"
-                       Foreground="#808080"
-                       FontSize="11"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
+        <!-- Painel MIDI -->
+        <Border x:Name="MidiPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="#0A0A0A" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="MIDI TANK-G:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                
+                <ComboBox ItemsSource="{Binding OutputDevices}" 
+                          SelectedItem="{Binding SelectedDevice}" 
+                          DisplayMemberPath="Name" 
+                          Width="150" Height="22" Background="#181818" Foreground="#FFFFFF" Margin="0,0,6,0" />
+                
+                <Button Content="↻" Command="{Binding RefreshDevicesCommand}" Style="{StaticResource SmallTrackButtonStyle}" Width="24" Height="22" />
+                <Button Content="Conectar" Command="{Binding ConnectCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="6,0" Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVisibility}}" />
+                <Button Content="Desconectar" Command="{Binding DisconnectCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="6,0" Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}" />
+
+                <TextBlock Text="Canal:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="10,0,4,0" />
+                <TextBox Text="{Binding MidiChannel}" Width="30" Height="22" Background="#181818" Foreground="#FFFFFF" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" />
+
+                <TextBlock Text="Banco:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="10,0,4,0" />
+                <TextBox Text="{Binding SelectedBank}" Width="30" Height="22" Background="#181818" Foreground="#FFFFFF" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" />
+                
+                <TextBlock Text="Pos:" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="10,0,4,0" />
+                <TextBox Text="{Binding SelectedPosition}" Width="30" Height="22" Background="#181818" Foreground="#FFFFFF" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" />
+                
+                <TextBlock Text="{Binding CalculatedProgramNumber, StringFormat='PC: {0}'}" Foreground="#1DB954" FontWeight="Bold" Margin="10,0" VerticalAlignment="Center" />
+                
+                <Button Content="Enviar Preset" Command="{Binding SendTestPresetCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="22" Padding="8,0" />
+                
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="20,0,0,0" />
+            </StackPanel>
         </Border>
     </Grid>
 </Window>

@@ -8,12 +8,17 @@ using TANKGManager.Core.ViewModels;
 namespace TANKGManager.App;
 
 /// <summary>
-/// Janela principal da biblioteca musical. Toda a lógica de negócio reside em ViewModels.
-/// Esta classe gerencia apenas o polling do progresso de áudio e roteamento de eventos da UI.
+/// Janela principal da biblioteca musical.
 /// </summary>
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _progressTimer;
+
+    public MidiViewModel? MidiViewModel
+    {
+        get => MidiPanel.DataContext as MidiViewModel;
+        set => MidiPanel.DataContext = value;
+    }
 
     public MainWindow()
     {
@@ -26,6 +31,7 @@ public partial class MainWindow : Window
         _progressTimer.Tick += OnProgressTimerTick;
         _progressTimer.Start();
     }
+
 
     private void OnProgressTimerTick(object? sender, EventArgs e)
     {
