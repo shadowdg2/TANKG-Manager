@@ -25,6 +25,7 @@ public sealed class LibraryViewModelTests : IDisposable
         public string? NextPromptText { get; set; }
         public bool ConfirmResult { get; set; } = true;
         public Func<IReadOnlyList<SetlistItemViewModel>, SetlistItemViewModel?>? SetlistPicker { get; set; }
+        public (int Bank, int Position)? NextBankPosition { get; set; }
 
         public string? PickAudioFileToImport() => NextImportPath;
         public string? PickAudioFileToRelink(string trackTitle) => NextRelinkPath;
@@ -34,6 +35,7 @@ public sealed class LibraryViewModelTests : IDisposable
         public bool Confirm(string title, string message) => ConfirmResult;
         public void ShowInfo(string title, string message) { }
         public void ShowError(string title, string message) { }
+        public (int Bank, int Position)? PromptForBankAndPosition(string title, string message, int initialBank = 1, int initialPosition = 1) => NextBankPosition;
     }
 
     [Fact]

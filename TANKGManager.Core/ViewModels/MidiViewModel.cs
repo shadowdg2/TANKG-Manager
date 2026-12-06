@@ -73,6 +73,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
     {
         _midiService = midiService ?? throw new ArgumentNullException(nameof(midiService));
         _midiService.MidiError += OnMidiError;
+        _midiService.ConnectionStateChanged += OnConnectionStateChanged;
 
         RefreshDevicesCommand = new RelayCommand(RefreshDevices);
         ConnectCommand = new RelayCommand(Connect, () => SelectedDevice is not null && !IsConnected);
@@ -99,6 +100,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         _midiService.Connect(SelectedDevice.DeviceIndex);
         
         // Atualiza o status de execução dos comandos após a conexão
+        // O event handler OnMidiError/IsConnected change irá atualizar o estado
         StatusMessage = IsConnected ? $"Conectado a {SelectedDevice.Name}" : "Falha ao conectar.";
         OnPropertyChanged(nameof(IsConnected));
         ConnectCommand.RaiseCanExecuteChanged();
@@ -128,10 +130,19 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsConnected));
     }
 
+    private void OnConnectionStateChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(IsConnected));
+        ConnectCommand.RaiseCanExecuteChanged();
+        DisconnectCommand.RaiseCanExecuteChanged();
+        SendTestPresetCommand.RaiseCanExecuteChanged();
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _midiService.MidiError -= OnMidiError;
+        _midiService.ConnectionStateChanged -= OnConnectionStateChanged;
         _midiService.Dispose();
         _disposed = true;
     }

@@ -39,4 +39,42 @@ public sealed class MidiViewModelTests
 
         _mockMidiService.Verify(s => s.SendProgramChange(2, 2), Times.Once);
     }
+
+    [Fact]
+    public void ConnectionStateChanged_RaisesCanExecuteChanged()
+    {
+        // Arrange
+        _mockMidiService.Setup(s => s.IsConnected).Returns(false);
+        var connectCanExecuteCount = 0;
+        var disconnectCanExecuteCount = 0;
+        var sendCanExecuteCount = 0;
+        
+        _sut.ConnectCommand.CanExecuteChanged += (_, _) => connectCanExecuteCount++;
+        _sut.DisconnectCommand.CanExecuteChanged += (_, _) => disconnectCanExecuteCount++;
+        _sut.SendTestPresetCommand.CanExecuteChanged += (_, _) => sendCanExecuteCount++;
+
+        // Act: Simular mudança de estado de conexão
+        _mockMidiService.Raise(m => m.ConnectionStateChanged += null, EventArgs.Empty);
+
+        // Assert
+        Assert.Equal(1, connectCanExecuteCount);
+        Assert.Equal(1, disconnectCanExecuteCount);
+        Assert.Equal(1, sendCanExecuteCount);
+    }
+
+    [Fact]
+    public void Connect_SetsStatusMessage_AndUpdatesConnectionState()
+    {
+        // Arrange
+        var device = new MidiOutputDevice(0, "TANK-G MIDI");
+        _sut.SelectedDevice = device;
+        _mockMidiService.Setup(s => s.IsConnected).Returns(true);
+
+        // Act
+        _sut.ConnectCommand.Execute(null);
+
+        // Assert
+        _mockMidiService.Verify(s => s.Connect(0), Times.Once);
+        Assert.Contains("Conectado", _sut.StatusMessage);
+    }
 }

@@ -182,6 +182,134 @@ public sealed class WpfUserInteractionService : IUserInteractionService
             MessageBoxImage.Warning);
     }
 
+    public (int Bank, int Position)? PromptForBankAndPosition(string title, string message, int initialBank = 1, int initialPosition = 1)
+    {
+        var dialog = CreateDarkDialog(title, 380, 260);
+
+        var root = new StackPanel { Margin = new Thickness(18) };
+        root.Children.Add(new TextBlock
+        {
+            Text = message,
+            Foreground = Brushes.White,
+            FontSize = 13,
+            Margin = new Thickness(0, 0, 0, 16),
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        // Banco
+        var bankPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        bankPanel.Children.Add(new TextBlock
+        {
+            Text = "Banco (1-9):",
+            Foreground = Brushes.White,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            Width = 100
+        });
+        var bankBox = new TextBox
+        {
+            Text = initialBank.ToString(),
+            Width = 60,
+            Height = 28,
+            Padding = new Thickness(6, 4, 6, 4),
+            Background = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
+            Foreground = Brushes.White,
+            CaretBrush = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
+            FontSize = 13,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        bankPanel.Children.Add(bankBox);
+        root.Children.Add(bankPanel);
+
+        // Posição
+        var posPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        posPanel.Children.Add(new TextBlock
+        {
+            Text = "Posição (1-4 / A-D):",
+            Foreground = Brushes.White,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            Width = 100
+        });
+        var posBox = new TextBox
+        {
+            Text = initialPosition.ToString(),
+            Width = 60,
+            Height = 28,
+            Padding = new Thickness(6, 4, 6, 4),
+            Background = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
+            Foreground = Brushes.White,
+            CaretBrush = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
+            FontSize = 13,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        posPanel.Children.Add(posBox);
+        root.Children.Add(posPanel);
+
+        // Label dinâmico do PC calculado
+        var pcLabel = new TextBlock
+        {
+            Text = $"Program Change: {CalculateProgramNumber(initialBank, initialPosition)}",
+            Foreground = Brushes.LightGreen,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 4, 0, 16)
+        };
+        root.Children.Add(pcLabel);
+
+        // Atualizar label ao digitar
+        void UpdatePcLabel(object? sender, TextChangedEventArgs e)
+        {
+            if (int.TryParse(bankBox.Text, out var b) && int.TryParse(posBox.Text, out var p))
+            {
+                b = Math.Clamp(b, 1, 9);
+                p = Math.Clamp(p, 1, 4);
+                pcLabel.Text = $"Program Change: {CalculateProgramNumber(b, p)}";
+            }
+        }
+        bankBox.TextChanged += UpdatePcLabel;
+        posBox.TextChanged += UpdatePcLabel;
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 8, 0, 0)
+        };
+
+        (int Bank, int Position)? result = null;
+        var cancelBtn = CreateDialogButton("Cancelar", isPrimary: false);
+        cancelBtn.Click += (_, _) => dialog.Close();
+
+        var okBtn = CreateDialogButton("Confirmar", isPrimary: true);
+        okBtn.IsDefault = true;
+        okBtn.Margin = new Thickness(8, 0, 0, 0);
+        okBtn.Click += (_, _) =>
+        {
+            if (int.TryParse(bankBox.Text, out var b) && int.TryParse(posBox.Text, out var p))
+            {
+                b = Math.Clamp(b, 1, 9);
+                p = Math.Clamp(p, 1, 4);
+                result = (b, p);
+                dialog.DialogResult = true;
+                dialog.Close();
+            }
+        };
+
+        buttons.Children.Add(cancelBtn);
+        buttons.Children.Add(okBtn);
+        root.Children.Add(buttons);
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => bankBox.Focus();
+        return dialog.ShowDialog() == true ? result : null;
+    }
+
+    private static int CalculateProgramNumber(int bank, int position)
+        => (bank - 1) * 4 + (position - 1);
+
     private static Window CreateDarkDialog(string title, double width, double height)
     {
         return new Window

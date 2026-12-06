@@ -20,6 +20,7 @@ public sealed class NAudioMidiService : IMidiService
     }
 
     public event EventHandler<string>? MidiError;
+    public event EventHandler? ConnectionStateChanged;
 
     public IReadOnlyList<MidiOutputDevice> GetOutputDevices()
     {
@@ -40,10 +41,12 @@ public sealed class NAudioMidiService : IMidiService
             {
                 _midiOut = new MidiOut(deviceIndex);
                 ConnectedDevice = GetOutputDevices().FirstOrDefault(d => d.DeviceIndex == deviceIndex);
+                ConnectionStateChanged?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
             {
                 MidiError?.Invoke(this, $"Erro ao conectar MIDI: {ex.Message}");
+                ConnectionStateChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }
@@ -53,6 +56,7 @@ public sealed class NAudioMidiService : IMidiService
         lock (_syncLock)
         {
             DisconnectLocked();
+            ConnectionStateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 

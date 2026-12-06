@@ -25,6 +25,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private AudioOutputDevice? _selectedOutputDevice;
     private string _statusMessage = "Pronto para reprodução.";
     private bool _isSeeking;
+    private bool _wasPlayingBeforeSeek;
     private bool _disposed;
 
     public ObservableCollection<AudioOutputDevice> OutputDevices { get; } = [];
@@ -284,6 +285,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         if (CurrentPositionMs > PreviousTrackThresholdMs)
         {
+            BeginSeek();
             CommitSeek(0);
             StatusMessage = $"Reiniciando '{CurrentTrack.Title}'.";
             return;
@@ -296,13 +298,21 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
         else
         {
+            BeginSeek();
             CommitSeek(0);
         }
     }
 
     public void BeginSeek()
     {
+        if (_isSeeking) return;
         _isSeeking = true;
+        // Pausar áudio durante seek para evitar disparo de MIDI intermediário
+        _wasPlayingBeforeSeek = _audioEngine.State == PlaybackState.Playing;
+        if (_wasPlayingBeforeSeek)
+        {
+            _audioEngine.Pause();
+        }
     }
 
     public void Scrub(long positionMs)
@@ -314,10 +324,17 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     public void CommitSeek(long positionMs)
     {
+        if (!_isSeeking) return;
         _isSeeking = false;
         var clamped = Math.Clamp(positionMs, 0, Math.Max(0, TotalDurationMs));
         _audioEngine.Seek(clamped);
         CurrentPositionMs = clamped;
+        // Retomar reprodução se estava tocando antes do seek
+        if (_wasPlayingBeforeSeek)
+        {
+            _audioEngine.Play();
+            _wasPlayingBeforeSeek = false;
+        }
     }
 
     /// <summary>

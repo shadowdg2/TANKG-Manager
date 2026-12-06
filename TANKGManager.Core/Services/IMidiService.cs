@@ -9,6 +9,7 @@ public interface IMidiService : IDisposable
     int MidiChannel { get; set; }
 
     event EventHandler<string>? MidiError;
+    event EventHandler? ConnectionStateChanged;
 
     IReadOnlyList<MidiOutputDevice> GetOutputDevices();
     void Connect(int deviceIndex);

@@ -183,7 +183,46 @@ As seguintes validações só podem ser confirmadas com o hardware real conectad
 
 ---
 
-## 7. Sequência de Desenvolvimento por Etapas
+## 7. Correções de Bugs Críticos (2026-12-06)
+
+### 7.1 Quick Mapping — Seleção de Banco/Posição
+**Problema:** `SyncMappingViewModel.CaptureQuickTimestampAsync()` hardcodava `bank=1, position=1` sem permitir escolha do usuário.
+
+**Correção:**
+- Adicionado `PromptForBankAndPosition()` em `IUserInteractionService` e implementado em `WpfUserInteractionService` com diálogo dark-theme compatível com a UI.
+- `SyncMappingViewModel` agora injeta `IUserInteractionService` e abre o diálogo ao capturar timestamp.
+- O diálogo mostra cálculo em tempo real do Program Change (0-35) baseado no Banco (1-9) e Posição (1-4/A-D).
+
+### 7.2 Scrub/Seek — Pausa de Áudio Durante Arrasto
+**Problema:** Durante arrasto da barra de progresso, o áudio continuava tocando → `SyncEngine` processava eventos MIDI da posição real de playback em vez de respeitar a regra *Seek Commit*.
+
+**Correção em `PlayerViewModel`:**
+- `BeginSeek()`: Pausa o áudio se estava tocando e marca `_wasPlayingBeforeSeek = true`.
+- `Scrub(positionMs)`: Atualiza apenas a posição exibida (UI), sem chamar `_audioEngine.Seek()`.
+- `CommitSeek(positionMs)`: Faz o seek real no engine, restaura reprodução se `_wasPlayingBeforeSeek`.
+- `UpdateProgress()`: Não sobrescreve `CurrentPositionMs` durante `_isSeeking`.
+
+**Garantia:** Nenhum comando MIDI intermediário é disparado durante o arrasto; apenas o preset da posição final é enviado ao soltar o cursor.
+
+### 7.3 MIDI — Notificação de Mudança de Estado de Conexão
+**Problema:** `MidiViewModel` não reagia a mudanças de conexão no `NAudioMidiService` (conexão/desconexão/falha), deixando botões e `CanExecute` dessincronizados.
+
+**Correção:**
+- Adicionado `event EventHandler? ConnectionStateChanged` em `IMidiService` e implementado em `NAudioMidiService` (disparado em `Connect`, `Disconnect` e erro).
+- `MidiViewModel` assina o evento e chama `RaiseCanExecuteChanged()` nos comandos `Connect`, `Disconnect`, `SendTestPreset`.
+- `Connect()`/`Disconnect()` agora atualizam `StatusMessage` e `IsConnected` corretamente.
+
+### 7.4 Quick Mapping — Preset Não Persistia Após Seleção
+**Problema:** Ao adicionar evento via Quick Mapping (`Marcar (M)`), o preset era enviado momentaneamente mas voltava ao anterior, pois o `SyncEngine` recarregava mapeamentos sem avaliar a posição atual.
+
+**Correção em `SyncMappingViewModel.LoadTrackMappingsAsync`:**
+- Após recarregar mapeamentos do banco, chama `_syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs)`.
+- Isso força reavaliação do `ActiveEvent` na posição atual e envio do MIDI correspondente (respeitando deduplicação via `LastSentProgramNumber = null` resetado no `LoadTrackMappingsAsync`).
+- Aplicado também em `AddInitialPresetAsync` (botão `Preset 0ms`).
+
+---
+
+## 8. Sequência de Desenvolvimento por Etapas
 
 1. **Etapa 0 — Alinhamento e Setup:**
    - Decidir a stack tecnológica e responder às questões em aberto.

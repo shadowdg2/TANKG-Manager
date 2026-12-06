@@ -48,7 +48,7 @@ public partial class App : Application
 
             var mappingRepository = new SqliteMappingRepository(connectionFactory);
             var syncEngine = new SyncEngine(_midiService, mappingRepository);
-            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, _playerViewModel);
+            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel);
 
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,

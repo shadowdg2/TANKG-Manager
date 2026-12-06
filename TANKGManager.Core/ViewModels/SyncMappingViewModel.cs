@@ -12,6 +12,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
     private readonly IAudioEngine _audioEngine;
     private readonly ISyncEngine _syncEngine;
     private readonly IMappingRepository _mappingRepository;
+    private readonly IUserInteractionService _interactionService;
     private readonly PlayerViewModel _playerViewModel;
     private Track? _currentTrack;
     private SyncMode _currentMode;
@@ -56,12 +57,13 @@ public sealed class SyncMappingViewModel : ViewModelBase
     public AsyncRelayCommand AddInitialPresetCommand { get; }
     public AsyncRelayCommand DeleteEventCommand { get; }
 
-    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, PlayerViewModel playerViewModel)
+    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, IUserInteractionService interactionService, PlayerViewModel playerViewModel)
     {
-        _audioEngine = audioEngine;
-        _syncEngine = syncEngine;
-        _mappingRepository = mappingRepository;
-        _playerViewModel = playerViewModel;
+        _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
+        _syncEngine = syncEngine ?? throw new ArgumentNullException(nameof(syncEngine));
+        _mappingRepository = mappingRepository ?? throw new ArgumentNullException(nameof(mappingRepository));
+        _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
+        _playerViewModel = playerViewModel ?? throw new ArgumentNullException(nameof(playerViewModel));
         _currentMode = _syncEngine.CurrentMode;
 
         _playerViewModel.PropertyChanged += OnPlayerPropertyChanged;
@@ -96,6 +98,11 @@ public sealed class SyncMappingViewModel : ViewModelBase
         {
             Events.Add(m);
         }
+        
+        // Avaliar posição atual imediatamente após recarregar mapeamentos
+        // para que o preset recém-adicionado seja enviado se estiver na posição atual
+        _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
+        
         UpdateSnapshot();
     }
 
@@ -112,9 +119,24 @@ public sealed class SyncMappingViewModel : ViewModelBase
         // Evitar duplicata
         if (Events.Any(e => Math.Abs(e.TimestampMs - pos) < 50)) return;
 
-        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, pos, MidiActionType.ProgramChange, 1, 1);
+        var selection = _interactionService.PromptForBankAndPosition(
+            "Quick Mapping - Escolher Preset",
+            $"Capturar timestamp em {FormatTime(pos)}.\nSelecione o Banco e a Posição do preset:",
+            initialBank: 1,
+            initialPosition: 1);
+
+        if (selection is null) return; // Usuário cancelou
+
+        var (bank, position) = selection.Value;
+        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, pos, MidiActionType.ProgramChange, bank, position);
         await _mappingRepository.AddAsync(newEvent);
         await LoadTrackMappingsAsync(CurrentTrack.Id);
+    }
+
+    private static string FormatTime(long ms)
+    {
+        var ts = TimeSpan.FromMilliseconds(Math.Max(0, ms));
+        return $"{(int)ts.TotalMinutes:00}:{ts.Seconds:00}.{ts.Milliseconds / 10:00}";
     }
 
     private async Task AddInitialPresetAsync()
