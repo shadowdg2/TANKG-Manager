@@ -3,13 +3,335 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:TANKGManager.App"
         mc:Ignorable="d"
-        Title="TANK-G Manager" Height="600" Width="1000" WindowStartupLocation="CenterScreen">
-    <Grid Background="#121212">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="TANK-G Manager" FontSize="28" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
-            <TextBlock Text="Estrutura inicial pronta (Etapa 0)" FontSize="14" Foreground="#B3B3B3" Margin="0,8,0,0" HorizontalAlignment="Center"/>
-        </StackPanel>
+        Title="TANK-G Manager"
+        Height="700"
+        Width="1150"
+        MinHeight="520"
+        MinWidth="880"
+        Background="#121212"
+        Foreground="#FFFFFF"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="34" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Barra Lateral de Navegação -->
+        <Border Grid.Row="0" Grid.Column="0" Background="#000000" Padding="14,16" BorderBrush="#242424" BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="TANK-G Manager" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" Margin="4,0,0,4" />
+                    <TextBlock Text="Biblioteca Musical" FontSize="12" Foreground="#B3B3B3" Margin="4,0,0,16" />
+
+                    <Button Content="Todas as Músicas"
+                            Command="{Binding SelectAllTracksCommand}"
+                            HorizontalContentAlignment="Left"
+                            Margin="0,0,0,6">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAllTracksSelected}" Value="True">
+                                        <Setter Property="Background" Value="#282828" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="Artistas e Álbuns"
+                            Command="{Binding SelectArtistsAlbumsCommand}"
+                            HorizontalContentAlignment="Left"
+                            Margin="0,0,0,18">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsArtistsAlbumsSelected}" Value="True">
+                                        <Setter Property="Background" Value="#282828" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Separator Background="#282828" Margin="0,0,0,14" />
+
+                    <DockPanel Margin="4,0,0,8">
+                        <TextBlock Text="SETLISTS" FontSize="11.5" FontWeight="SemiBold" Foreground="#B3B3B3" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="+ Nova" Command="{Binding CreateSetlistCommand}" Style="{StaticResource SmallTrackButtonStyle}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="Renomear" Command="{Binding RenameSetlistCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="0,0,6,0" />
+                        <Button Content="Excluir" Command="{Binding DeleteSetlistCommand}" Style="{StaticResource SmallTrackButtonStyle}" Margin="0" />
+                    </StackPanel>
+                </StackPanel>
+
+                <ListBox ItemsSource="{Binding Setlists}"
+                         SelectedItem="{Binding SelectedSetlist, Mode=TwoWay}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Foreground="#FFFFFF"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="10,8" />
+                            <Setter Property="Margin" Value="0,2" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="#1E1E1E" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemBorder" Property="Background" Value="#282828" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Área Principal -->
+        <Grid Grid.Row="0" Grid.Column="1" Background="#121212">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Cabeçalho -->
+            <Border Grid.Row="0" Background="#181818" Padding="24,18" BorderBrush="#242424" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <TextBlock Text="{Binding CurrentViewTitle}"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="#FFFFFF"
+                               VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Verificar Integridade"
+                                Command="{Binding VerifyIntegrityCommand}"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Margin="0,0,10,0" />
+                        <Button Content="+ Importar Música"
+                                Command="{Binding ImportTrackCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Lista Plana (Todas as Músicas ou Setlist Selecionada) -->
+            <ScrollViewer Grid.Row="1"
+                          Padding="20,14"
+                          VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsFlatTrackListVisible, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding DisplayedTracks}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#181818" CornerRadius="6" Padding="12,10" Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="1.3*" />
+                                        <ColumnDefinition Width="1.3*" />
+                                        <ColumnDefinition Width="65" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding TrackNumberDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" />
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <Border Background="#7A1F1F"
+                                                CornerRadius="4"
+                                                Padding="6,2"
+                                                Margin="8,0,0,0"
+                                                Visibility="{Binding IsOffline, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="MÍDIA OFFLINE" FontSize="10" FontWeight="Bold" Foreground="#FFD6D6" />
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Column="2" Text="{Binding Artist}" Foreground="#B3B3B3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Album}" Foreground="#B3B3B3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0" />
+                                    <TextBlock Grid.Column="4" Text="{Binding DurationDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+
+                                    <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- Ações da Biblioteca -->
+                                        <Button Content="+ Setlist"
+                                                Command="{Binding DataContext.AddTrackToSetlistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource SmallTrackButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.IsSetlistSelected, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <Button Content="Relocalizar"
+                                                Command="{Binding DataContext.RelinkTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource SmallTrackButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsOffline}" Value="True">
+                                                            <Setter Property="Background" Value="#B26A00" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <Button Content="Remover"
+                                                Command="{Binding DataContext.RemoveTrackFromLibraryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource SmallTrackButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DataContext.IsSetlistSelected, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+
+                                        <!-- Ações dentro de Setlist -->
+                                        <Button Content="▲"
+                                                ToolTip="Subir na Setlist"
+                                                Command="{Binding DataContext.MoveTrackUpInSetlistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding DataContext.IsSetlistSelected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                                Style="{StaticResource SmallTrackButtonStyle}" />
+
+                                        <Button Content="▼"
+                                                ToolTip="Descer na Setlist"
+                                                Command="{Binding DataContext.MoveTrackDownInSetlistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding DataContext.IsSetlistSelected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                                Style="{StaticResource SmallTrackButtonStyle}" />
+
+                                        <Button Content="Tirar da Setlist"
+                                                Command="{Binding DataContext.RemoveTrackFromSetlistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding DataContext.IsSetlistSelected, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                                Style="{StaticResource SmallTrackButtonStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Visão Agrupada por Artistas e Álbuns -->
+            <ScrollViewer Grid.Row="1"
+                          Padding="20,14"
+                          VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsArtistsAlbumsSelected, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding ArtistGroups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#161616" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Artist}" FontSize="19" FontWeight="Bold" Foreground="#1DB954" Margin="0,0,0,10" />
+                                    <ItemsControl ItemsSource="{Binding Albums}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,12">
+                                                    <TextBlock Text="{Binding Album}" FontSize="14.5" FontWeight="SemiBold" Foreground="#EAEAEA" Margin="0,0,0,6" />
+                                                    <ItemsControl ItemsSource="{Binding Tracks}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Background="#202020" CornerRadius="5" Padding="10,8" Margin="0,0,0,4">
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="32" />
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="65" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                        </Grid.ColumnDefinitions>
+
+                                                                        <TextBlock Grid.Column="0" Text="{Binding TrackNumberDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" />
+
+                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                                                            <Border Background="#7A1F1F"
+                                                                                    CornerRadius="4"
+                                                                                    Padding="6,2"
+                                                                                    Margin="8,0,0,0"
+                                                                                    Visibility="{Binding IsOffline, Converter={StaticResource BoolToVisibility}}">
+                                                                                <TextBlock Text="MÍDIA OFFLINE" FontSize="10" FontWeight="Bold" Foreground="#FFD6D6" />
+                                                                            </Border>
+                                                                        </StackPanel>
+
+                                                                        <TextBlock Grid.Column="2" Text="{Binding DurationDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+
+                                                                        <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                                                            <Button Content="+ Setlist"
+                                                                                    Command="{Binding DataContext.AddTrackToSetlistCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Style="{StaticResource SmallTrackButtonStyle}" />
+                                                                            <Button Content="Relocalizar"
+                                                                                    Command="{Binding DataContext.RelinkTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Style="{StaticResource SmallTrackButtonStyle}" />
+                                                                            <Button Content="Remover"
+                                                                                    Command="{Binding DataContext.RemoveTrackFromLibraryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    Style="{StaticResource SmallTrackButtonStyle}" />
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Barra de Status -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#181818" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="#B3B3B3"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </Border>
     </Grid>
 </Window>

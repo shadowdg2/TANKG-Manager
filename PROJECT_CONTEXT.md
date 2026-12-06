@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 1C concluída (detecção de mídia offline, relocalização e remoção segura)  
+> **Status do Projeto:** Etapa 1 concluída (1A a 1D — Banco SQLite, Importação, Integridade e Interface WPF da Biblioteca)  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 

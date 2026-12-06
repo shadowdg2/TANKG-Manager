@@ -1,13 +1,63 @@
-﻿using System.Configuration;
-using System.Data;
+using System.IO;
 using System.Windows;
+using TANKGManager.App.Services;
+using TANKGManager.Core.ViewModels;
+using TANKGManager.Infrastructure.Import;
+using TANKGManager.Infrastructure.Library;
+using TANKGManager.Infrastructure.Persistence;
 
 namespace TANKGManager.App;
 
 /// <summary>
-/// Interaction logic for App.xaml
+/// Ponto de entrada e composição de serviços do aplicativo WPF.
 /// </summary>
 public partial class App : Application
 {
-}
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
 
+        try
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var databasePath = Path.Combine(localAppData, "TANKGManager", "library.db");
+
+            var connectionFactory = SqliteConnectionFactory.FromFilePath(databasePath);
+            var initializer = new DatabaseInitializer(connectionFactory);
+            await initializer.InitializeAsync();
+
+            var trackRepository = new SqliteTrackRepository(connectionFactory);
+            var setlistRepository = new SqliteSetlistRepository(connectionFactory);
+            var metadataReader = new TagLibAudioMetadataReader();
+            var fileHasher = new Sha256FileHasher();
+            var importService = new TrackImportService(trackRepository, metadataReader, fileHasher);
+            var integrityService = new LibraryIntegrityService(trackRepository, fileHasher);
+            var interactionService = new WpfUserInteractionService();
+
+            var libraryViewModel = new LibraryViewModel(
+                trackRepository,
+                setlistRepository,
+                importService,
+                integrityService,
+                interactionService);
+
+            var mainWindow = new MainWindow
+            {
+                DataContext = libraryViewModel
+            };
+            MainWindow = mainWindow;
+            mainWindow.Show();
+
+            await libraryViewModel.VerifyIntegrityAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Falha ao inicializar o TANK-G Manager:\n{ex.Message}",
+                "Erro de Inicialização",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
+    }
+}
