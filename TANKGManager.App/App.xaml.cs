@@ -1,7 +1,9 @@
 using System.IO;
 using System.Windows;
 using TANKGManager.App.Services;
+using TANKGManager.Core.Services;
 using TANKGManager.Core.ViewModels;
+using TANKGManager.Infrastructure.Audio;
 using TANKGManager.Infrastructure.Import;
 using TANKGManager.Infrastructure.Library;
 using TANKGManager.Infrastructure.Persistence;
@@ -13,6 +15,9 @@ namespace TANKGManager.App;
 /// </summary>
 public partial class App : Application
 {
+    private IAudioEngine? _audioEngine;
+    private PlayerViewModel? _playerViewModel;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -34,12 +39,16 @@ public partial class App : Application
             var integrityService = new LibraryIntegrityService(trackRepository, fileHasher);
             var interactionService = new WpfUserInteractionService();
 
+            _audioEngine = new NAudioEngine();
+            _playerViewModel = new PlayerViewModel(_audioEngine);
+
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,
                 setlistRepository,
                 importService,
                 integrityService,
-                interactionService);
+                interactionService,
+                _playerViewModel);
 
             var mainWindow = new MainWindow
             {
@@ -59,5 +68,12 @@ public partial class App : Application
                 MessageBoxImage.Error);
             Shutdown(-1);
         }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _playerViewModel?.Dispose();
+        _audioEngine?.Dispose();
+        base.OnExit(e);
     }
 }

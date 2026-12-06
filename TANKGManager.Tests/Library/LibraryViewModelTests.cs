@@ -54,8 +54,9 @@ public sealed class LibraryViewModelTests : IDisposable
             var importService = new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), hasher);
             var integrityService = new LibraryIntegrityService(trackRepo, hasher);
             var interaction = new FakeUserInteractionService();
+            var mockEngine = new Moq.Mock<IAudioEngine>();
 
-            var vm = new LibraryViewModel(trackRepo, setlistRepo, importService, integrityService, interaction);
+            var vm = new LibraryViewModel(trackRepo, setlistRepo, importService, integrityService, interaction, new PlayerViewModel(mockEngine.Object));
             await vm.LoadAsync();
             Assert.Empty(vm.DisplayedTracks);
 

@@ -28,6 +28,8 @@ public sealed class LibraryViewModel : ViewModelBase
     public ObservableCollection<ArtistGroupViewModel> ArtistGroups { get; } = [];
     public ObservableCollection<SetlistItemViewModel> Setlists { get; } = [];
 
+    public PlayerViewModel PlayerViewModel { get; }
+
     public LibraryNavigationMode NavigationMode
     {
         get => _navigationMode;
@@ -108,19 +110,22 @@ public sealed class LibraryViewModel : ViewModelBase
     public AsyncRelayCommand MoveTrackUpInSetlistCommand { get; }
     public AsyncRelayCommand MoveTrackDownInSetlistCommand { get; }
     public AsyncRelayCommand RemoveTrackFromSetlistCommand { get; }
+    public RelayCommand PlayTrackCommand { get; }
 
     public LibraryViewModel(
         ITrackRepository trackRepository,
         ISetlistRepository setlistRepository,
         ITrackImportService trackImportService,
         ILibraryIntegrityService integrityService,
-        IUserInteractionService interactionService)
+        IUserInteractionService interactionService,
+        PlayerViewModel playerViewModel)
     {
         _trackRepository = trackRepository ?? throw new ArgumentNullException(nameof(trackRepository));
         _setlistRepository = setlistRepository ?? throw new ArgumentNullException(nameof(setlistRepository));
         _trackImportService = trackImportService ?? throw new ArgumentNullException(nameof(trackImportService));
         _integrityService = integrityService ?? throw new ArgumentNullException(nameof(integrityService));
         _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
+        PlayerViewModel = playerViewModel ?? throw new ArgumentNullException(nameof(playerViewModel));
 
         SelectAllTracksCommand = new RelayCommand(() =>
         {
@@ -146,6 +151,14 @@ public sealed class LibraryViewModel : ViewModelBase
         MoveTrackUpInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, -1));
         MoveTrackDownInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, 1));
         RemoveTrackFromSetlistCommand = new AsyncRelayCommand(p => RemoveTrackFromSetlistAsync(p as TrackItemViewModel));
+        PlayTrackCommand = new RelayCommand(p =>
+        {
+            if (p is TrackItemViewModel item)
+            {
+                _ = PlayerViewModel.PlayTrackAsync(item.Track, DisplayedTracks.Select(t => t.Track));
+            }
+        });
+
     }
 
     /// <summary>

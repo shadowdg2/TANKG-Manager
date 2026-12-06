@@ -15,7 +15,8 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
-            <RowDefinition Height="34" />
+            <RowDefinition Height="90" />
+            <RowDefinition Height="28" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260" />
@@ -24,6 +25,7 @@
 
         <!-- Barra Lateral de Navegação -->
         <Border Grid.Row="0" Grid.Column="0" Background="#000000" Padding="14,16" BorderBrush="#242424" BorderThickness="0,0,1,0">
+
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top">
                     <TextBlock Text="TANK-G Manager" FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" Margin="4,0,0,4" />
@@ -151,9 +153,15 @@
                 <ItemsControl ItemsSource="{Binding DisplayedTracks}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="#181818" CornerRadius="6" Padding="12,10" Margin="0,0,0,6">
+                            <Border Background="#181818" CornerRadius="6" Padding="12,10" Margin="0,0,0,6" Cursor="Hand">
+                                <Border.InputBindings>
+                                    <MouseBinding MouseAction="LeftDoubleClick" 
+                                                  Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}" 
+                                                  CommandParameter="{Binding}" />
+                                </Border.InputBindings>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
                                         <ColumnDefinition Width="36" />
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="1.3*" />
@@ -164,7 +172,21 @@
 
                                     <TextBlock Grid.Column="0" Text="{Binding TrackNumberDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" />
 
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Grid.Column="1" 
+                                            Content="▶" 
+                                            ToolTip="Tocar"
+                                            Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource SmallTrackButtonStyle}"
+                                            Background="Transparent"
+                                            Foreground="#1DB954"
+                                            FontSize="14"
+                                            Padding="0"
+                                            Width="28"
+                                            Height="28" />
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+
                                         <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <Border Background="#7A1F1F"
                                                 CornerRadius="4"
@@ -270,10 +292,16 @@
                                                     <ItemsControl ItemsSource="{Binding Tracks}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <Border Background="#202020" CornerRadius="5" Padding="10,8" Margin="0,0,0,4">
+                                                                <Border Background="#202020" CornerRadius="5" Padding="10,8" Margin="0,0,0,4" Cursor="Hand">
+                                                                    <Border.InputBindings>
+                                                                        <MouseBinding MouseAction="LeftDoubleClick" 
+                                                                                      Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}" 
+                                                                                      CommandParameter="{Binding}" />
+                                                                    </Border.InputBindings>
                                                                     <Grid>
                                                                         <Grid.ColumnDefinitions>
-                                                                            <ColumnDefinition Width="32" />
+                                                                            <ColumnDefinition Width="28" />
+                                                                            <ColumnDefinition Width="34" />
                                                                             <ColumnDefinition Width="*" />
                                                                             <ColumnDefinition Width="65" />
                                                                             <ColumnDefinition Width="Auto" />
@@ -281,7 +309,21 @@
 
                                                                         <TextBlock Grid.Column="0" Text="{Binding TrackNumberDisplay}" Foreground="#B3B3B3" VerticalAlignment="Center" />
 
-                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <Button Grid.Column="1" 
+                                                                                Content="▶" 
+                                                                                ToolTip="Tocar"
+                                                                                Command="{Binding DataContext.PlayTrackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                CommandParameter="{Binding}"
+                                                                                Style="{StaticResource SmallTrackButtonStyle}"
+                                                                                Background="Transparent"
+                                                                                Foreground="#1DB954"
+                                                                                FontSize="13"
+                                                                                Padding="0"
+                                                                                Width="24"
+                                                                                Height="24" />
+
+                                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+
                                                                             <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" VerticalAlignment="Center" />
                                                                             <Border Background="#7A1F1F"
                                                                                     CornerRadius="4"
@@ -325,11 +367,116 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- Barra de Reprodução (Spotify Style) -->
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#181818" BorderBrush="#282828" BorderThickness="0,1,0,1" DataContext="{Binding PlayerViewModel}">
+            <Grid>
+                <Grid.Resources>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="16,0" />
+                    </Style>
+                </Grid.Resources>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="320" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Informações da Música (Esquerda) -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" Foreground="#FFFFFF" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Artist}" Foreground="#B3B3B3" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- Controles de Transporte e Progresso (Centro) -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" MaxWidth="600">
+                    <!-- Botões -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
+                        <Button Content="⏮" Command="{Binding PreviousTrackCommand}" Style="{StaticResource ActionButtonStyle}" FontSize="16" Background="Transparent" Padding="10,4" ToolTip="Anterior" />
+                        
+                        <Button Command="{Binding PlayPauseCommand}" Width="40" Height="40" Margin="14,0" ToolTip="Play / Pause">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                            <Setter Property="Content" Value="⏸" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsPlaying}" Value="False">
+                                            <Setter Property="Content" Value="▶" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <Button Content="⏹" Command="{Binding StopCommand}" Style="{StaticResource ActionButtonStyle}" FontSize="16" Background="Transparent" Padding="10,4" Margin="0,0,14,0" ToolTip="Parar" />
+                        <Button Content="⏭" Command="{Binding NextTrackCommand}" Style="{StaticResource ActionButtonStyle}" FontSize="16" Background="Transparent" Padding="10,4" ToolTip="Próxima" />
+                    </StackPanel>
+
+                    <!-- Slider de Progresso -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="45" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="45" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding FormattedCurrentTime}" Foreground="#B3B3B3" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        
+                        <Slider x:Name="PlaybackSlider"
+                                Grid.Column="1" 
+                                Minimum="0" 
+                                Maximum="{Binding TotalDurationMs, FallbackValue=100}" 
+                                Value="{Binding CurrentPositionMs, Mode=TwoWay}"
+                                Margin="8,0"
+                                VerticalAlignment="Center"
+                                IsMoveToPointEnabled="True"
+                                Style="{StaticResource SpotifySliderStyle}"
+                                Slider.PreviewMouseDown="PlaybackSlider_PreviewMouseDown"
+                                Slider.PreviewMouseUp="PlaybackSlider_PreviewMouseUp"
+                                Thumb.DragStarted="PlaybackSlider_DragStarted"
+                                Thumb.DragCompleted="PlaybackSlider_DragCompleted" />
+                        
+                        <TextBlock Grid.Column="2" Text="{Binding FormattedTotalDuration}" Foreground="#B3B3B3" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+
+                <!-- Volume e Dispositivo (Direita) -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- Volume -->
+                    <TextBlock Text="Vol" Foreground="#B3B3B3" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Width="100" VerticalAlignment="Center" Style="{StaticResource SpotifySliderStyle}" />
+                    <TextBlock Text="{Binding VolumePercent, StringFormat={}{0}%}" Foreground="#B3B3B3" FontSize="11" Width="32" Margin="8,0,16,0" VerticalAlignment="Center" />
+
+                    <!-- Dispositivo de Saída -->
+                    <ComboBox ItemsSource="{Binding OutputDevices}" 
+                              SelectedItem="{Binding SelectedOutputDevice}" 
+                              DisplayMemberPath="Name"
+                              Width="130" 
+                              Height="26"
+                              Background="#282828"
+                              Foreground="#FFFFFF"
+                              BorderThickness="0"
+                              VerticalContentAlignment="Center"
+                              Margin="0,0,6,0">
+                        <ComboBox.Resources>
+                            <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#282828" />
+                        </ComboBox.Resources>
+                    </ComboBox>
+                    
+                    <Button Content="↻" 
+                            Command="{Binding RefreshOutputDevicesCommand}" 
+                            Style="{StaticResource SmallTrackButtonStyle}" 
+                            ToolTip="Atualizar Dispositivos"
+                            FontSize="14"
+                            Padding="6,2" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <!-- Barra de Status -->
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#181818" BorderBrush="#282828" BorderThickness="0,1,0,0" Padding="14,0">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#121212" Padding="14,0">
             <TextBlock Text="{Binding StatusMessage}"
-                       Foreground="#B3B3B3"
-                       FontSize="12"
+                       Foreground="#808080"
+                       FontSize="11"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
         </Border>

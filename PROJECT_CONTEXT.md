@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 2A concluída (motor de áudio NAudio em WASAPI Shared Mode e Master Clock)  
+> **Status do Projeto:** Etapa 2 concluída (2A: Motor de áudio NAudio/WASAPI; 2B: PlayerViewModel e Barra de Reprodução WPF)  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 

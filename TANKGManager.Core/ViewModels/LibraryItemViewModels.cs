@@ -24,12 +24,14 @@ public sealed class TrackItemViewModel
     public string TrackNumberDisplay { get; }
     public string DurationDisplay { get; }
     public bool IsOffline { get; }
+    public Track Track { get; }
     public string StatusBadge => IsOffline ? "MÍDIA OFFLINE" : "Disponível";
 
     public TrackItemViewModel(Track track)
     {
         ArgumentNullException.ThrowIfNull(track);
 
+        Track = track;
         Id = track.Id;
         FilePath = track.FilePath;
         Title = track.Title;
