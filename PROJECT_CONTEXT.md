@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 0 concluída — Estrutura inicial pronta para a Etapa 1  
+> **Status do Projeto:** Etapa 1A concluída (modelos de domínio e persistência SQLite)  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 
@@ -113,7 +113,7 @@ O motor de sincronização acompanha continuamente a posição da reprodução:
 - **Framework:** .NET 10 LTS
 - **Interface:** WPF
 - **Áudio:** NAudio (utilizando **WASAPI Shared Mode**)
-- **Banco de Dados:** SQLite
+- **Banco de Dados:** SQLite (`Microsoft.Data.Sqlite` com migrações via `PRAGMA user_version`)
 - **Testes:** xUnit
 - **Controle de Versão:** Git
 
