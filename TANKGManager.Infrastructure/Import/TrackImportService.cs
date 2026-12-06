@@ -10,13 +10,6 @@ namespace TANKGManager.Infrastructure.Import;
 /// </summary>
 public sealed class TrackImportService : ITrackImportService
 {
-    private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mp3",
-        ".wav",
-        ".flac"
-    };
-
     private readonly ITrackRepository _trackRepository;
     private readonly IAudioMetadataReader _metadataReader;
     private readonly IFileHasher _fileHasher;
@@ -40,9 +33,9 @@ public sealed class TrackImportService : ITrackImportService
         if (!File.Exists(fullPath))
             throw new AudioFileAccessException($"Arquivo de áudio não encontrado: '{fullPath}'.");
 
-        var extension = Path.GetExtension(fullPath);
-        if (!SupportedExtensions.Contains(extension))
+        if (!SupportedAudioFormats.IsSupported(fullPath))
         {
+            var extension = Path.GetExtension(fullPath);
             throw new UnsupportedAudioFormatException(
                 $"Extensão '{extension}' não suportada. Formatos aceitos: .mp3, .wav, .flac.");
         }

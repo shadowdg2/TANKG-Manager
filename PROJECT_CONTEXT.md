@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 1B concluída (importação individual, leitura de metadados e hash SHA-256)  
+> **Status do Projeto:** Etapa 1C concluída (detecção de mídia offline, relocalização e remoção segura)  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 
