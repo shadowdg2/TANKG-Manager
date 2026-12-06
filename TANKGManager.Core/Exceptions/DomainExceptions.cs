@@ -18,3 +18,25 @@ public sealed class EntityNotFoundException : Exception
 {
     public EntityNotFoundException(string message) : base(message) { }
 }
+
+/// <summary>
+/// Exceção lançada quando o arquivo de áudio possui extensão ou formato não suportado.
+/// </summary>
+public sealed class UnsupportedAudioFormatException : Exception
+{
+    public UnsupportedAudioFormatException(string message) : base(message) { }
+
+    public UnsupportedAudioFormatException(string message, Exception innerException)
+        : base(message, innerException) { }
+}
+
+/// <summary>
+/// Exceção lançada quando o arquivo de áudio não existe ou não pode ser lido.
+/// </summary>
+public sealed class AudioFileAccessException : Exception
+{
+    public AudioFileAccessException(string message) : base(message) { }
+
+    public AudioFileAccessException(string message, Exception innerException)
+        : base(message, innerException) { }
+}
