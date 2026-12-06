@@ -1,0 +1,15 @@
+<Window x:Class="TANKGManager.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:TANKGManager.App"
+        mc:Ignorable="d"
+        Title="TANK-G Manager" Height="600" Width="1000" WindowStartupLocation="CenterScreen">
+    <Grid Background="#121212">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="TANK-G Manager" FontSize="28" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+            <TextBlock Text="Estrutura inicial pronta (Etapa 0)" FontSize="14" Foreground="#B3B3B3" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Grid>
+</Window>
