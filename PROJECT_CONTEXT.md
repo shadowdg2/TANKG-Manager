@@ -73,7 +73,8 @@ O motor de sincronização acompanha continuamente a posição da reprodução:
 
 ### 2.6 Funcionalidades Futuras (Fora do Escopo Atual, Considerar na Arquitetura)
 - Suporte a mensagens **Control Change (CC)** (ex.: ligar/desligar efeitos individuais ou pedal de expressão).
-- **Backing tracks** associados a músicas existentes (múltiplas faixas sincronizadas).
+- **Backing tracks** associados a músicas existentes (múltiplas faixas sincronizadas) e **remoção da guitarra** da música original. Ver a seção 10.
+- **Outras pedaleiras** além da TANK-G (perfis de dispositivo MIDI). Ver a seção 10.4.
 - Reprodução **bit-perfect** (WASAPI Exclusive Mode / ASIO).
 - Recursos avançados de gerenciamento de presets.
 
@@ -367,3 +368,69 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
    - Implementação da máquina de estados de sincronização (modos Automático/Ensaio/Desativado, regras de seek/pause/resume) com cobertura rigorosa de testes unitários + fluxo de Quick Mapping na UI.
 6. **Etapa 5 — Timeline Editor e Polimento da Interface:**
    - Construção da linha do tempo visual (adicionar, editar, mover, excluir eventos), refinamento da UI estilo Spotify, tratamento de desconexão USB/áudio e empacotamento para Windows.
+
+---
+
+## 10. Roadmap pós-1.0: backing tracks, remoção da guitarra e outras pedaleiras (planejamento, sem código ainda)
+
+> **Foco atual:** controlar a **TANK-G** e tocar as músicas **sem a guitarra**, para o usuário tocar por cima.
+> Separar os outros instrumentos (bateria, baixo, voz) e separar **guitarra solo de guitarra base** são **diferenciais, não regras**. Se exigirem recursos demais (processamento, tamanho do app, dependências), ficam de fora.
+
+### 10.1 Situação de uso real
+- Hoje o usuário baixa do YouTube versões "sem guitarra" (*backing tracks*).
+- **Problemas dessas versões:** nem sempre existem para a música desejada, a qualidade varia, e quase sempre **tiram as duas guitarras**, a solo (lead) e a base (rhythm). O ideal seria tirar só a parte que o usuário vai tocar.
+
+### 10.2 Caminhos para tocar "sem guitarra" (do mais simples ao mais complexo)
+
+**A. Backing track vinculada (custo baixo; primeira entrega)**
+- A música da biblioteca ganha uma ou mais faixas vinculadas, como o arquivo baixado do YouTube.
+- Um **mixer** toca tudo junto, num único motor de áudio. Cada canal tem volume, mute, solo e um **offset em ms** para alinhar arquivos que começam em tempos diferentes.
+- O canal da música original pode ser silenciado. Assim a **linha do tempo e os presets MIDI continuam funcionando**, porque são guiados pela música original.
+- **Técnica:** um `MixingSampleProvider` do NAudio, que já é dependência do projeto. Cada canal passa por reamostragem para uma taxa comum, volume e deslocamento. Um único relógio mantém tudo alinhado, e o seek move todos os canais juntos. O `SyncEngine` não muda.
+- **Dados:** tabela `backing_tracks` (música, arquivo, nome, volume, mute/solo, offset, ordem) com exclusão em cascata. Os arquivos no disco nunca são apagados. A verificação de integridade cobre esses arquivos também.
+- **Bit-perfect:** a mistura recalcula o áudio, então música com backing ativo toca no modo "Mixado". Sem backing, o bit-perfect continua como hoje.
+- **Alinhamento automático (opcional):** estimar o offset entre o original e a backing track por correlação cruzada do áudio. É matemática pura, sem bibliotecas novas.
+
+**B. Remover a guitarra da música original com separação por IA (diferencial)**
+- Modelos de *source separation* dividem a música em faixas ("stems"). Tocando todas menos a guitarra, temos uma backing track **gerada a partir do próprio arquivo**: sempre alinhada e com a mesma qualidade.
+- **Modelos e ferramentas disponíveis:**
+  - **Demucs** (Meta, licença MIT). A variante de 6 stems (`htdemucs_6s`) separa **guitarra** e piano, além de voz, bateria, baixo e "outros". É a opção aberta mais direta para isolar a guitarra; a qualidade da guitarra é razoável, mas inferior à da voz.
+  - **Modelos RoFormer (BS-RoFormer / Mel-Band RoFormer) e MDX-Net** do ecossistema da comunidade (Ultimate Vocal Remover, Music-Source-Separation-Training). Têm a melhor qualidade em voz, e existem modelos comunitários específicos para guitarra. É preciso checar a licença de cada modelo antes de distribuir.
+  - **Spleeter** (Deezer): **não serve**, porque não tem stem de guitarra (a guitarra fica em "outros").
+  - **Serviços comerciais** (ex.: LALAL.AI, Moises/Music.AI) oferecem stem de guitarra com boa qualidade. Porém exigem internet, conta ou chave de API, têm custo por uso e enviam o áudio do usuário a terceiros.
+- **Formas de integrar ao app:**
+  1. **Ferramenta externa:** chamar o Demucs pela linha de comando, se estiver instalado. Não muda o app, mas o usuário precisa instalar Python e PyTorch, o que não é viável para o usuário final.
+  2. **Modelo embutido via ONNX Runtime:** o modelo convertido para ONNX roda dentro do app em C#. Dá a melhor experiência, mas **exige um pacote NuGet novo** (`Microsoft.ML.OnnxRuntime`, que precisa de aprovação pela regra do projeto). O modelo, de dezenas a centenas de MB, seria baixado só na primeira vez que o recurso for usado.
+  3. **API em nuvem:** a mais simples de implementar e a de melhor qualidade, mas com custo, dependência de internet e questões de privacidade.
+- **Custo de processamento:** a separação é pesada. Em CPU leva de alguns segundos a alguns minutos por música, dependendo do modelo e do PC; com placa de vídeo é bem mais rápido. Por isso:
+  - processar **uma vez por música**, em segundo plano, com barra de progresso e opção de cancelar;
+  - guardar o resultado em cache (`%LocalAppData%\TANKGManager\stems\<hash da música>`), reaproveitando o hash SHA-256 que já calculamos;
+  - o stem gerado entra no mixer da opção A como um canal comum.
+- **Recomendação:** começar pela opção A. Depois avaliar a opção B com o Demucs 6 stems via ONNX, como recurso opcional ("Remover guitarra"), desde que o NuGet seja aprovado e o tempo de processamento seja aceitável no PC do usuário.
+
+### 10.3 Separar guitarra solo (lead) de guitarra base (rhythm)
+- **Estado da arte:** não existe modelo aberto e maduro que separe lead de rhythm de forma confiável. Os modelos entregam "a guitarra" inteira, e separar duas guitarras do mesmo timbre ainda é um problema de pesquisa. Alguns serviços comerciais anunciam separações mais finas; é preciso verificar a disponibilidade e a qualidade na época da implementação.
+- **Alternativas de baixo custo que aproveitam o que o app já tem:**
+  1. **Estéreo (mid/side):** em muitas gravações de rock, as guitarras base ficam abertas à esquerda e à direita e o solo fica no centro. Aplicando mid/side **sobre o stem de guitarra**, dá para atenuar o centro (o solo) e manter as laterais (a base). É só cálculo de áudio, sem IA; funciona bem quando a mixagem segue esse padrão e mal quando não segue.
+  2. **Regiões de solo na linha do tempo:** o usuário marca na timeline os trechos de solo, do mesmo jeito que marca presets. Nesses trechos o app tira a guitarra (ou aplica o mid/side); fora deles mantém a base. Reaproveita o editor de timeline que já existe e é previsível.
+  3. A combinação das duas: mid/side aplicado só dentro das regiões de solo.
+- **Decisão:** é um diferencial **opcional e experimental**. Só entra depois das opções 10.2-A e 10.2-B, e só se as alternativas de baixo custo derem resultado aceitável na prática.
+
+### 10.4 Expansão para outras pedaleiras (futuro; não é o foco agora)
+- **Hoje:** o mapeamento Banco 1–9 × Posição A–D → Program Change 0–35 é específico da TANK-G (`MidiMessageBuilder`, `TimelineMath.FormatPresetCode`).
+- **Para suportar outros aparelhos:** extrair um **perfil de dispositivo**, por exemplo `IPedalProfile`, que define:
+  - quantos bancos e posições o aparelho tem e como se chamam;
+  - como converter banco/posição em mensagens MIDI (Program Change, Bank Select via CC 0/32, canal);
+  - nomes reconhecidos para a conexão automática.
+- O banco de dados continuaria guardando banco e posição, mais o perfil usado.
+- Mensagens **Control Change** (liga/desliga de efeitos, pedal de expressão), já previstas em 2.6, entrariam como novos tipos de evento na timeline.
+- **Decisão:** manter o código atual preparado para isso (sem regras da TANK-G espalhadas pela interface), mas **só implementar quando houver demanda**. O foco continua sendo a TANK-G.
+
+### 10.5 Etapas propostas
+1. **6A:** modelo `BackingTrack`, tabela, repositório e testes.
+2. **6B:** mixer no motor de áudio (alinhamento, offset, seek, volume ao vivo), modo "Mixado" e testes de cálculo.
+3. **6C:** interface do mixer, vínculo de arquivos pelo menu da música, indicador visual, traduções nos 5 idiomas e documentação.
+4. **7 (opcional):** "Remover guitarra" com separação local (Demucs via ONNX), cache de stems e processamento em segundo plano. Depende da aprovação do NuGet.
+5. **8 (experimental):** lead × rhythm com mid/side e regiões de solo na timeline.
+6. **Futuro:** perfis de outras pedaleiras e mensagens CC.
+
