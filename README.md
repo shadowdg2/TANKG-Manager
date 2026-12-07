@@ -4,6 +4,22 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ---
 
+## 📸 Capturas de tela
+
+**Biblioteca com álbuns, linha do tempo e player**
+![Tela principal com álbuns, linha do tempo de presets e player](docs/screenshots/1.png)
+
+**Linha do tempo:** cada marcador troca o preset da TANK-G no momento exato da música
+![Editor de linha do tempo com marcadores de preset sobre a forma de onda](docs/screenshots/2.png)
+
+**Setlist com ordem personalizada:** arraste as músicas para reordenar
+![Setlist sendo reordenada por arrastar](docs/screenshots/3.png)
+
+**Configurações:** cor de destaque e reprodução bit-perfect
+<img src="docs/screenshots/4.png" alt="Janela de configurações com roda de cores e opção bit-perfect" width="420">
+
+---
+
 ## 📥 Instalação (usuário final)
 
 1. Baixe o arquivo `TANK-G-Manager-v1.0.0-win-x64.zip` na página de [Releases](../../releases).
