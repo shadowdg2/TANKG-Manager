@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using NAudio.Midi;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Audio;
 
@@ -47,7 +48,7 @@ public sealed class NAudioMidiService : IMidiService
             }
             catch (Exception ex)
             {
-                MidiError?.Invoke(this, $"Erro ao conectar MIDI: {ex.Message}");
+                MidiError?.Invoke(this, Loc.T("Midi_ConnectError", ex.Message));
                 ConnectionStateChanged?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -86,7 +87,7 @@ public sealed class NAudioMidiService : IMidiService
             }
             catch (Exception ex)
             {
-                MidiError?.Invoke(this, $"Erro ao enviar MIDI: {ex.Message}");
+                MidiError?.Invoke(this, Loc.T("Midi_SendError", ex.Message));
             }
         }
     }

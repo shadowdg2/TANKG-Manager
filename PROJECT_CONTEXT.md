@@ -338,7 +338,16 @@ Opera sobre o **mesmo** modelo (`MappingEvent`), repositório (`IMappingReposito
 - **Identidade visual:** `Resources/logo.png` e `app.ico`, usados no ícone do executável, da janela e no cabeçalho da barra lateral. Os ícones de mídia ficam em `Resources/MediaIcons.xaml` (geometrias com recorte via `CombinedGeometry Exclude`), com os estilos `MediaIconButtonStyle` e `PrimaryMediaIconButtonStyle`. A atribuição exigida pela licença gratuita da Vecteezy aparece em Configurações e no README.
 - **Release:** versão `1.0.0` no csproj, exibida em Configurações. `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.0-win-x64.zip`, um pacote self-contained de arquivo único. A pasta `release/` fica no `.gitignore`. O guia de uso do usuário final está no README.
 
-### 8.12 Fora do escopo (próximas subetapas)
+### 8.12 Versão 1.0.1: interface em vários idiomas (validado pelo usuário)
+- **Idiomas:** português (original), inglês, espanhol, francês e alemão. O padrão segue o idioma do Windows; se não for suportado, inglês. A escolha fica em ⚙ Configurações → Idioma e é salva em `settings.json` (`Language`; nulo = sistema).
+- **Core/Localization:** `Loc` (idioma atual, `T(chave, args)`, `ResolveLanguage`, evento `LanguageChanged`, indexador observável `Loc.Strings`) e `Translations.{Pt,En,Es,Fr,De}.cs`. Sem `SetLanguage`, vale o português, o que mantém os testes independentes da máquina.
+- **App:** a extensão `{l:Tr Chave}` liga o XAML ao indexador, e os textos mudam na hora. Os textos montados nos ViewModels são relidos pelo `App` ao trocar o idioma (`RefreshAllBindings`/`RefreshLocalizedText`). Os modos de sincronização usam `SyncModeNameConverter` (MultiBinding).
+- **Mensagens:** status, diálogos, erros da Infrastructure e a descrição da saída de áudio também são traduzidos. O prefixo "Bit-perfect" é igual em todas as línguas, porque o player o usa para detectar o modo.
+- **Testes:** completude das chaves e dos parâmetros `{n}` em todos os idiomas, resolução do idioma, troca ao vivo e persistência. Os testes que trocam o idioma rodam na coleção `Localization`, sem paralelismo.
+- **README:** principal em inglês (`README.md`), português em `README.pt-BR.md`.
+- **Versão:** `<Version>1.0.1</Version>` no csproj do App. Antes não estava definida, e o 1.0.0 vinha do padrão.
+
+### 8.13 Fora do escopo (próximas subetapas)
 Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundationReader`, logging/hot-plug USB e empacotamento (`dotnet publish`).
 
 ---

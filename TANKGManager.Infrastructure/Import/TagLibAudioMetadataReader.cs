@@ -1,6 +1,7 @@
 using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Import;
 
@@ -15,7 +16,7 @@ public sealed class TagLibAudioMetadataReader : IAudioMetadataReader
             throw new ArgumentException("O caminho do arquivo é obrigatório.", nameof(filePath));
 
         if (!File.Exists(filePath))
-            throw new AudioFileAccessException($"Arquivo não encontrado: '{filePath}'.");
+            throw new AudioFileAccessException(Loc.T("Err_FileNotFound", filePath));
 
         try
         {
@@ -32,11 +33,11 @@ public sealed class TagLibAudioMetadataReader : IAudioMetadataReader
 
             var artist = !string.IsNullOrWhiteSpace(rawArtist)
                 ? rawArtist.Trim()
-                : "Artista Desconhecido";
+                : Loc.T("Track_UnknownArtist");
 
             var album = !string.IsNullOrWhiteSpace(tag.Album)
                 ? tag.Album.Trim()
-                : "Álbum Desconhecido";
+                : Loc.T("Track_UnknownAlbum");
 
             int? trackNumber = tag.Track > 0 ? (int)tag.Track : null;
             var durationMs = Math.Max(0L, (long)Math.Round(file.Properties.Duration.TotalMilliseconds));
@@ -45,15 +46,15 @@ public sealed class TagLibAudioMetadataReader : IAudioMetadataReader
         }
         catch (TagLib.UnsupportedFormatException ex)
         {
-            throw new UnsupportedAudioFormatException($"Formato de áudio não suportado para leitura de metadados: '{filePath}'.", ex);
+            throw new UnsupportedAudioFormatException(Loc.T("Err_MetadataUnsupported", filePath), ex);
         }
         catch (TagLib.CorruptFileException ex)
         {
-            throw new AudioFileAccessException($"Arquivo de áudio corrompido ou ilegível: '{filePath}'.", ex);
+            throw new AudioFileAccessException(Loc.T("Err_FileCorrupted", filePath), ex);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new AudioFileAccessException($"Não foi possível ler o arquivo '{filePath}'.", ex);
+            throw new AudioFileAccessException(Loc.T("Err_FileUnreadable", filePath), ex);
         }
     }
 }

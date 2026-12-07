@@ -4,6 +4,7 @@ using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.Utils;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -45,10 +46,18 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     private int _editBank = 1;
     private int _editPosition = 1;
     private string _editTimestampText = string.Empty;
-    private string _statusMessage = "Clique na trilha para adicionar um marcador.";
+    private string _statusMessage = Loc.T("Timeline_Hint");
     private bool _isExpanded = true;
 
     public ObservableCollection<TimelineMarkerViewModel> Markers { get; } = [];
+
+    /// <summary>Depois de uma troca de idioma: relê os textos do editor e dos marcadores.</summary>
+    public void RefreshLocalizedText()
+    {
+        StatusMessage = Loc.T("Timeline_Hint");
+        RefreshAllBindings();
+        foreach (var marker in Markers) marker.RefreshAllBindings();
+    }
 
     public IReadOnlyList<int> Banks { get; } = Enumerable.Range(1, 9).ToList();
 
@@ -166,9 +175,9 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     /// <summary>Resumo exibido no cabeçalho (útil principalmente com a timeline recolhida).</summary>
     public string MarkersSummary => Markers.Count switch
     {
-        0 => "nenhum marcador",
-        1 => "1 marcador",
-        var n => $"{n} marcadores"
+        0 => Loc.T("Timeline_MarkersNone"),
+        1 => Loc.T("Timeline_MarkersOne"),
+        var n => Loc.T("Timeline_MarkersMany", n)
     };
 
     /// <summary>Posição atual do Master Clock (para desenhar o playhead).</summary>
@@ -194,7 +203,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
     public string SelectedSummary => SelectedMarker is { } m
         ? $"{m.PresetCode} · PC {m.Event.ProgramNumber} · {TimelineMath.FormatTimestamp(m.Event.TimestampMs)}"
-        : "Nenhum marcador selecionado";
+        : Loc.T("Timeline_NoSelection");
 
     public int EditBank
     {
@@ -315,7 +324,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     {
         if (_owner.CurrentTrack is not { } track)
         {
-            StatusMessage = "Selecione uma música antes de adicionar marcadores.";
+            StatusMessage = Loc.T("Timeline_SelectTrackFirst");
             return false;
         }
 
@@ -338,7 +347,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
         var ok = await PersistAndReloadAsync(
             () => _mappingRepository.AddAsync(newEvent),
-            $"Marcador {TimelineMath.FormatPresetCode(bank, position)} adicionado em {TimelineMath.FormatTimestamp(ms)}.");
+            Loc.T("Timeline_MarkerAdded", TimelineMath.FormatPresetCode(bank, position), TimelineMath.FormatTimestamp(ms)));
 
         if (ok) SelectEvent(newEvent.Id);
         return ok;
@@ -366,7 +375,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var updated = CopyWith(ev, timestampMs: ms);
         return await PersistAndReloadAsync(
             () => _mappingRepository.UpdateAsync(updated),
-            $"{TimelineMath.FormatPresetCode(ev.Bank, ev.Position)} movido para {TimelineMath.FormatTimestamp(ms)}.");
+            Loc.T("Timeline_MarkerMoved", TimelineMath.FormatPresetCode(ev.Bank, ev.Position), TimelineMath.FormatTimestamp(ms)));
     }
 
     /// <summary>
@@ -377,7 +386,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     {
         if (SelectedEvent is not { } ev)
         {
-            StatusMessage = "Selecione um marcador para fazer o ajuste fino.";
+            StatusMessage = Loc.T("Timeline_SelectForNudge");
             return false;
         }
 
@@ -386,7 +395,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var target = TimelineMath.ClampTimestamp(ev.TimestampMs + deltaMs, TotalDurationMs);
         if (target == ev.TimestampMs)
         {
-            StatusMessage = deltaMs < 0 ? "O marcador já está no início da música." : "O marcador já está no fim da música.";
+            StatusMessage = deltaMs < 0 ? Loc.T("Timeline_AtStart") : Loc.T("Timeline_AtEnd");
             return false;
         }
 
@@ -423,7 +432,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var updated = CopyWith(ev, bank: bank, position: position);
         return await PersistAndReloadAsync(
             () => _mappingRepository.UpdateAsync(updated),
-            $"Preset alterado para {TimelineMath.FormatPresetCode(bank, position)}.");
+            Loc.T("Timeline_PresetChanged", TimelineMath.FormatPresetCode(bank, position)));
     }
 
     /// <summary>
@@ -439,7 +448,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
         if (!TimelineMath.TryParseTimestamp(EditTimestampText, out var parsedMs))
         {
-            StatusMessage = "Tempo inválido. Use mm:ss.fff (ex.: 01:15.250) ou milissegundos (ex.: 75250).";
+            StatusMessage = Loc.T("Timeline_InvalidTime");
             return false;
         }
 
@@ -453,7 +462,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         if (!timeChanged && !presetChanged)
         {
             LoadEditFieldsFromSelection(); // normaliza o texto exibido
-            StatusMessage = "Nenhuma alteração para aplicar.";
+            StatusMessage = Loc.T("Timeline_NoChanges");
             return true;
         }
 
@@ -463,7 +472,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var updated = CopyWith(ev, timestampMs: ms, bank: EditBank, position: EditPosition);
         return await PersistAndReloadAsync(
             () => _mappingRepository.UpdateAsync(updated),
-            $"Marcador atualizado: {TimelineMath.FormatPresetCode(EditBank, EditPosition)} em {TimelineMath.FormatTimestamp(ms)}.");
+            Loc.T("Timeline_MarkerUpdated", TimelineMath.FormatPresetCode(EditBank, EditPosition), TimelineMath.FormatTimestamp(ms)));
     }
 
     /// <summary>
@@ -479,14 +488,14 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
         if (!ConfirmInitialPresetLoss(ev, newTimestampMs: null))
         {
-            StatusMessage = "Exclusão cancelada.";
+            StatusMessage = Loc.T("Timeline_DeleteCancelled");
             return false;
         }
 
         var code = TimelineMath.FormatPresetCode(ev.Bank, ev.Position);
         var ok = await PersistAndReloadAsync(
             () => _mappingRepository.DeleteAsync(ev.Id),
-            $"Marcador {code} em {TimelineMath.FormatTimestamp(ev.TimestampMs)} excluído.");
+            Loc.T("Timeline_MarkerDeleted", code, TimelineMath.FormatTimestamp(ev.TimestampMs)));
 
         if (ok) SelectEvent(null);
         return ok;
@@ -506,7 +515,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     {
         if (bank is < 1 or > 9 || position is < 1 or > 4)
         {
-            StatusMessage = "Banco deve estar entre 1 e 9 e Posição entre A e D.";
+            StatusMessage = Loc.T("Timeline_InvalidPreset");
             return false;
         }
         return true;
@@ -522,7 +531,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
         if (!ConfirmInitialPresetLoss(ev, newTimestampMs))
         {
-            StatusMessage = "Movimento cancelado: o preset inicial em 00:00 foi mantido.";
+            StatusMessage = Loc.T("Timeline_MoveCancelled");
             return false;
         }
 
@@ -542,12 +551,9 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var hasAnotherInitial = _owner.Events.Any(e => e.Id != ev.Id && e.TimestampMs == 0);
         if (hasAnotherInitial || _owner.CurrentMode != SyncMode.Automatic) return true;
 
-        var action = newTimestampMs is null ? "Excluir" : "Mover";
         return _interactionService.Confirm(
-            "Preset inicial (00:00)",
-            $"{action} o preset inicial em 00:00 desativará o modo Automático: " +
-            "a sincronização passará para Ensaio e nenhum comando MIDI será enviado até que exista " +
-            "novamente um preset em 00:00.\n\nDeseja continuar?");
+            Loc.T("Timeline_InitialTitle"),
+            Loc.T(newTimestampMs is null ? "Timeline_InitialDeleteConfirm" : "Timeline_InitialMoveConfirm"));
     }
 
     private static MappingEvent CopyWith(MappingEvent ev, long? timestampMs = null, int? bank = null, int? position = null) =>
@@ -563,12 +569,12 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Erro ao salvar o mapeamento: {ex.Message}";
+            StatusMessage = Loc.T("Timeline_SaveError", ex.Message);
             return false;
         }
 
         StatusMessage = modeBefore == SyncMode.Automatic && _owner.CurrentMode != SyncMode.Automatic
-            ? $"{successMessage} Sem preset em 00:00: modo alterado para {_owner.CurrentMode}."
+            ? Loc.T("Timeline_ModeChanged", successMessage, Loc.SyncModeName(_owner.CurrentMode))
             : successMessage;
         return true;
     }

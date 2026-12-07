@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
     {
         if (SettingsViewModel is null) return;
+        SettingsViewModel.ClearStatus();
         new SettingsWindow(SettingsViewModel) { Owner = this }.ShowDialog();
     }
 

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Import;
 
@@ -17,7 +18,7 @@ public sealed class Sha256FileHasher : IFileHasher
             throw new ArgumentException("O caminho do arquivo é obrigatório.", nameof(filePath));
 
         if (!File.Exists(filePath))
-            throw new AudioFileAccessException($"Arquivo não encontrado para cálculo de hash: '{filePath}'.");
+            throw new AudioFileAccessException(Loc.T("Err_FileNotFound", filePath));
 
         try
         {
@@ -34,7 +35,7 @@ public sealed class Sha256FileHasher : IFileHasher
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new AudioFileAccessException($"Erro ao acessar o arquivo '{filePath}' para cálculo de hash.", ex);
+            throw new AudioFileAccessException(Loc.T("Err_HashFailed", filePath), ex);
         }
     }
 }

@@ -20,6 +20,9 @@ public abstract class ViewModelBase : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>Pede à interface para reler todas as propriedades (ex.: depois de trocar o idioma).</summary>
+    public void RefreshAllBindings() => OnPropertyChanged(string.Empty);
+
     protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

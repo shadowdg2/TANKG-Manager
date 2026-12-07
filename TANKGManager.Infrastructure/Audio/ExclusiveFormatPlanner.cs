@@ -1,6 +1,7 @@
 using System.Globalization;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Audio;
 
@@ -68,9 +69,9 @@ public static class ExclusiveFormatPlanner
 
     public static string Describe(int sampleRate, int sourceBits, int outputBits)
     {
-        var khz = (sampleRate / 1000.0).ToString("0.###", CultureInfo.GetCultureInfo("pt-BR"));
-        var text = $"Bit-perfect · {khz} kHz · {sourceBits} bits";
-        return outputBits == sourceBits ? text : $"{text} (enviado em {(outputBits == 32 ? "32 bits float" : $"{outputBits} bits")})";
+        var khz = (sampleRate / 1000.0).ToString("0.###", Loc.Culture);
+        var text = Loc.T("Output_BitPerfect", khz, sourceBits);
+        return outputBits == sourceBits ? text : Loc.T("Output_SentAs", text, outputBits == 32 ? Loc.T("Output_32Float") : Loc.T("Output_Bits", outputBits));
     }
 
     /// <summary>

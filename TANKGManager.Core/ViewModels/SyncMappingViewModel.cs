@@ -4,6 +4,7 @@ using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.ViewModels;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -152,8 +153,8 @@ public sealed class SyncMappingViewModel : ViewModelBase
         if (Events.Any(e => Math.Abs(e.TimestampMs - pos) < 50)) return;
 
         var selection = _interactionService.PromptForBankAndPosition(
-            "Quick Mapping - Escolher Preset",
-            $"Capturar timestamp em {FormatTime(pos)}.\nSelecione o Banco e a Posição do preset:",
+            Loc.T("Dlg_QuickMapTitle"),
+            Loc.T("Dlg_QuickMapText", FormatTime(pos)),
             initialBank: 1,
             initialPosition: 1);
 

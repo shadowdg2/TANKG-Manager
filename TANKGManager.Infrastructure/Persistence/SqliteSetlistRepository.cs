@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Persistence;
 
@@ -40,7 +41,7 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintErrorCode)
         {
-            throw new DuplicateEntityException($"Já existe uma setlist com o Id ou nome '{setlist.Name}'.", ex);
+            throw new DuplicateEntityException(Loc.T("Err_SetlistDuplicate", setlist.Name), ex);
         }
     }
 
@@ -97,7 +98,7 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintErrorCode)
         {
-            throw new DuplicateEntityException($"Já existe uma setlist com o nome '{setlist.Name}'.", ex);
+            throw new DuplicateEntityException(Loc.T("Err_SetlistDuplicate", setlist.Name), ex);
         }
     }
 

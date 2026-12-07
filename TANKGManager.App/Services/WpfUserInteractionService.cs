@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.Utils;
 using TANKGManager.Core.ViewModels;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.App.Services;
 
@@ -15,8 +16,8 @@ namespace TANKGManager.App.Services;
 /// </summary>
 public sealed class WpfUserInteractionService : IUserInteractionService
 {
-    private const string AudioFileFilter =
-        "Arquivos de Áudio (*.mp3;*.wav;*.flac)|*.mp3;*.wav;*.flac|MP3 (*.mp3)|*.mp3|WAV (*.wav)|*.wav|FLAC (*.flac)|*.flac";
+    private static string AudioFileFilter =>
+        Loc.T("Dlg_AudioFiles") + " (*.mp3;*.wav;*.flac)|*.mp3;*.wav;*.flac|MP3 (*.mp3)|*.mp3|WAV (*.wav)|*.wav|FLAC (*.flac)|*.flac";
 
     private const double FieldHeight = 30;
     private const double DialogFontSize = 13;
@@ -26,7 +27,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         // Multiselect: Ctrl+clique / Shift+clique / Ctrl+A escolhem várias músicas de uma vez.
         var dialog = new OpenFileDialog
         {
-            Title = "Importar Músicas (selecione uma ou várias)",
+            Title = Loc.T("Dlg_ImportTitle"),
             Filter = AudioFileFilter,
             Multiselect = true,
             CheckFileExists = true
@@ -39,7 +40,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
     {
         var dialog = new OpenFileDialog
         {
-            Title = $"Relocalizar arquivo: {trackTitle}",
+            Title = Loc.T("Dlg_RelocateTitle", trackTitle),
             Filter = AudioFileFilter,
             Multiselect = false,
             CheckFileExists = true
@@ -65,7 +66,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         root.Children.Add(textBox);
 
         string? result = null;
-        root.Children.Add(CreateButtonRow(dialog, "Confirmar", () =>
+        root.Children.Add(CreateButtonRow(dialog, Loc.T("Common_Confirm"), () =>
         {
             result = textBox.Text;
             return true;
@@ -78,9 +79,9 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     public SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle)
     {
-        var dialog = CreateDarkDialog("Adicionar à Setlist", minWidth: 400);
+        var dialog = CreateDarkDialog(Loc.T("Dlg_AddToSetlistTitle"), minWidth: 400);
         var root = CreateRoot();
-        root.Children.Add(CreateMessage($"Escolha a Setlist para '{trackTitle}':"));
+        root.Children.Add(CreateMessage(Loc.T("Dlg_ChooseSetlist", trackTitle)));
 
         var combo = new ComboBox
         {
@@ -93,7 +94,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         root.Children.Add(combo);
 
         SetlistItemViewModel? chosen = null;
-        root.Children.Add(CreateButtonRow(dialog, "Adicionar", () =>
+        root.Children.Add(CreateButtonRow(dialog, Loc.T("Common_Add"), () =>
         {
             chosen = combo.SelectedItem as SetlistItemViewModel;
             return true;
@@ -173,8 +174,8 @@ public sealed class WpfUserInteractionService : IUserInteractionService
             HorizontalAlignment = HorizontalAlignment.Left
         };
 
-        AddLabeledField(grid, 0, "Banco (1-9):", bankCombo);
-        AddLabeledField(grid, 1, "Posição (A-D):", positionCombo);
+        AddLabeledField(grid, 0, Loc.T("Dlg_BankField"), bankCombo);
+        AddLabeledField(grid, 1, Loc.T("Dlg_PositionField"), positionCombo);
         root.Children.Add(grid);
 
         // Resumo dinâmico: código curto + Program Change
@@ -190,14 +191,14 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         int SelectedBank() => bankCombo.SelectedItem is int b ? b : 1;
         int SelectedPosition() => positionCombo.SelectedValue is int p ? p : 1;
         void UpdateSummary() =>
-            pcLabel.Text = $"Preset {TimelineMath.FormatPresetCode(SelectedBank(), SelectedPosition())}  ·  Program Change {(SelectedBank() - 1) * 4 + (SelectedPosition() - 1)}";
+            pcLabel.Text = Loc.T("Dlg_PresetSummary", TimelineMath.FormatPresetCode(SelectedBank(), SelectedPosition()), (SelectedBank() - 1) * 4 + (SelectedPosition() - 1));
 
         bankCombo.SelectionChanged += (_, _) => UpdateSummary();
         positionCombo.SelectionChanged += (_, _) => UpdateSummary();
         UpdateSummary();
 
         (int Bank, int Position)? result = null;
-        root.Children.Add(CreateButtonRow(dialog, "Confirmar", () =>
+        root.Children.Add(CreateButtonRow(dialog, Loc.T("Common_Confirm"), () =>
         {
             result = (SelectedBank(), SelectedPosition());
             return true;
@@ -252,7 +253,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
             Margin = new Thickness(0, 20, 0, 0)
         };
 
-        var cancelBtn = CreateDialogButton("Cancelar", isPrimary: false);
+        var cancelBtn = CreateDialogButton(Loc.T("Common_Cancel"), isPrimary: false);
         cancelBtn.IsCancel = true;
         cancelBtn.Click += (_, _) => dialog.Close();
 

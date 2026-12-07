@@ -1,5 +1,6 @@
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Utils;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -49,7 +50,7 @@ public sealed class TimelineMarkerViewModel : ViewModelBase
     }
 
     public string ToolTipText =>
-        $"{PresetCode} (PC {Event.ProgramNumber}) em {TimelineMath.FormatTimestamp(DisplayTimestampMs)}";
+        Loc.T("Marker_Tooltip", PresetCode, Event.ProgramNumber, TimelineMath.FormatTimestamp(DisplayTimestampMs));
 
     public TimelineMarkerViewModel(MappingEvent mappingEvent)
     {

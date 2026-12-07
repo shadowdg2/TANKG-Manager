@@ -1,6 +1,7 @@
 <UserControl x:Class="TANKGManager.App.Controls.TimelineEditorControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:TANKGManager.App.Localization"
              xmlns:app="clr-namespace:TANKGManager.App"
              xmlns:controls="clr-namespace:TANKGManager.App.Controls"
              Focusable="True"
@@ -33,19 +34,22 @@
                     Margin="0"
                     Padding="8,2"
                     Height="22"
-                    ToolTip="Mostrar / ocultar a linha do tempo">
-                <TextBlock>
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Text" Value="▾  Linha do tempo" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
-                                    <Setter Property="Text" Value="▸  Linha do tempo" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                    ToolTip="{l:Tr Tip_TimelineToggle}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Margin="0,0,8,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="▾" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                        <Setter Property="Text" Value="▸" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{l:Tr Timeline_Title}" />
+                </StackPanel>
             </Button>
             <TextBlock DockPanel.Dock="Left"
                        Text="{Binding MarkersSummary}"
@@ -78,7 +82,7 @@
                           ClipToBounds="True"
                           Cursor="Cross"
                           MouseLeftButtonDown="Track_MouseLeftButtonDown"
-                          ToolTip="Clique em uma área vazia para adicionar um marcador">
+                          ToolTip="{l:Tr Tip_TimelineTrack}">
 
                         <!-- Área útil do tempo, com margem interna para que os marcadores em 00:00
                              e no fim da música apareçam inteiros (sem cortar o rótulo). -->
@@ -93,7 +97,7 @@
                             <!-- Linha central (visível quando não há waveform) -->
                             <Rectangle Height="1" Fill="#333333" Margin="0,26,0,4" VerticalAlignment="Center" IsHitTestVisible="False" />
 
-                            <TextBlock Text="Gerando forma de onda…"
+                            <TextBlock Text="{l:Tr Timeline_GeneratingWaveform}"
                                        Foreground="#6A6A6A"
                                        FontSize="11"
                                        HorizontalAlignment="Right"
@@ -199,7 +203,7 @@
                         </Grid>
 
                         <!-- Estado vazio -->
-                        <TextBlock Text="Toque uma música para editar a linha do tempo"
+                        <TextBlock Text="{l:Tr Timeline_NoTrack}"
                                    Foreground="#6A6A6A"
                                    FontSize="12"
                                    HorizontalAlignment="Center"
@@ -217,21 +221,21 @@
 
                     <!-- Banco / Posição / Tempo exato -->
                     <StackPanel Orientation="Horizontal" IsEnabled="{Binding HasSelection}">
-                        <TextBlock Text="Banco" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Bank}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <ComboBox ItemsSource="{Binding Banks}" SelectedItem="{Binding EditBank}" Width="52" Height="22" />
 
-                        <TextBlock Text="Pos" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Pos}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
                         <ComboBox ItemsSource="{Binding PositionOptions}"
                                   SelectedValuePath="Value"
                                   DisplayMemberPath="Label"
                                   SelectedValue="{Binding EditPosition}"
                                   Width="52" Height="22" />
 
-                        <TextBlock Text="Tempo" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Time}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
                         <TextBox x:Name="TimestampBox"
                                  Text="{Binding EditTimestampText, UpdateSourceTrigger=PropertyChanged}"
                                  Width="92" Height="22"
-                                 ToolTip="mm:ss.fff (ex.: 01:15.250) ou milissegundos (ex.: 75250). Enter aplica.">
+                                 ToolTip="{l:Tr Tip_TimelineTime}">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Enter" Command="{Binding ApplyEditsCommand}" />
                             </TextBox.InputBindings>
@@ -240,8 +244,8 @@
 
                     <!-- Ajuste fino: cada clique move o marcador e salva -->
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
-                                ToolTip="Ajuste fino do marcador selecionado (salva a cada clique). Teclado: ← / → = 10 ms, Shift = 100 ms, Ctrl = 1 s.">
-                        <TextBlock Text="Ajuste" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                ToolTip="{l:Tr Tip_TimelineNudge}">
+                        <TextBlock Text="{l:Tr Timeline_Nudge}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <Button Content="−1s"  Command="{Binding NudgeCommand}" CommandParameter="-1000" Style="{StaticResource NudgeButtonStyle}" />
                         <Button Content="−100" Command="{Binding NudgeCommand}" CommandParameter="-100"  Style="{StaticResource NudgeButtonStyle}" />
                         <Button Content="−10"  Command="{Binding NudgeCommand}" CommandParameter="-10"   Style="{StaticResource NudgeButtonStyle}" />
@@ -251,8 +255,8 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Aplicar" Command="{Binding ApplyEditsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,2" Height="22" />
-                        <Button Content="Excluir (Del)" Command="{Binding DeleteSelectedEventCommand}" Style="{StaticResource SmallTrackButtonStyle}" Height="22" Margin="6,0,0,0" />
+                        <Button Content="{l:Tr Timeline_Apply}" Command="{Binding ApplyEditsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,2" Height="22" />
+                        <Button Content="{l:Tr Timeline_Delete}" Command="{Binding DeleteSelectedEventCommand}" Style="{StaticResource SmallTrackButtonStyle}" Height="22" Margin="6,0,0,0" />
                     </StackPanel>
 
                     <TextBlock Text="{Binding StatusMessage}" Foreground="#8A8A8A" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.ViewModels;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -12,7 +13,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
     private int _midiChannel = 1;
     private int _selectedBank = 1;
     private int _selectedPosition = 1;
-    private string _statusMessage = "MIDI pronto.";
+    private string _statusMessage = Loc.T("Midi_Ready");
     private bool _disposed;
 
     public ObservableCollection<MidiOutputDevice> OutputDevices { get; } = [];
@@ -64,6 +65,18 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
 
     public bool IsConnected => _midiService.IsConnected;
 
+    /// <summary>
+    /// Depois de uma troca de idioma: refaz a mensagem de estado no idioma novo
+    /// (conectado, sem interface ou pronto) e relê os demais textos.
+    /// </summary>
+    public void RefreshLocalizedText()
+    {
+        StatusMessage = IsConnected && SelectedDevice is not null ? Loc.T("Midi_Connected", SelectedDevice.Name)
+                      : OutputDevices.Count == 0 ? Loc.T("Midi_NoDevice")
+                      : Loc.T("Midi_Ready");
+        RefreshAllBindings();
+    }
+
     public RelayCommand RefreshDevicesCommand { get; }
     public RelayCommand ConnectCommand { get; }
     public RelayCommand DisconnectCommand { get; }
@@ -91,7 +104,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         {
             OutputDevices.Add(device);
         }
-        StatusMessage = "Dispositivos atualizados.";
+        StatusMessage = Loc.T("Midi_DevicesRefreshed");
     }
 
     /// <summary>Disparado após uma conexão bem-sucedida (o app memoriza o nome para a próxima abertura).</summary>
@@ -109,7 +122,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         var device = ChooseAutoConnectDevice(OutputDevices.ToList(), preferredDeviceName);
         if (device is null)
         {
-            StatusMessage = "Nenhuma interface MIDI encontrada. Conecte a TANK-G e clique em ↻.";
+            StatusMessage = Loc.T("Midi_NoDevice");
             return false;
         }
 
@@ -150,7 +163,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         
         // Atualiza o status de execução dos comandos após a conexão
         // O event handler OnMidiError/IsConnected change irá atualizar o estado
-        StatusMessage = IsConnected ? $"Conectado a {SelectedDevice.Name}" : "Falha ao conectar.";
+        StatusMessage = IsConnected ? Loc.T("Midi_Connected", SelectedDevice.Name) : Loc.T("Midi_ConnectFailed");
         if (IsConnected) DeviceConnected?.Invoke(this, SelectedDevice.Name);
         OnPropertyChanged(nameof(IsConnected));
         ConnectCommand.RaiseCanExecuteChanged();
@@ -161,7 +174,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
     private void Disconnect()
     {
         _midiService.Disconnect();
-        StatusMessage = "Desconectado.";
+        StatusMessage = Loc.T("Midi_Disconnected");
         OnPropertyChanged(nameof(IsConnected));
         ConnectCommand.RaiseCanExecuteChanged();
         DisconnectCommand.RaiseCanExecuteChanged();
@@ -171,12 +184,12 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
     private void SendTestPreset()
     {
         _midiService.SendProgramChange(SelectedBank, SelectedPosition);
-        StatusMessage = $"Enviado PC {CalculatedProgramNumber} (Banco {SelectedBank}, Pos {PositionLabel}).";
+        StatusMessage = Loc.T("Midi_Sent", CalculatedProgramNumber, SelectedBank, PositionLabel);
     }
 
     private void OnMidiError(object? sender, string error)
     {
-        StatusMessage = $"Erro MIDI: {error}";
+        StatusMessage = Loc.T("Midi_Error", error);
         OnPropertyChanged(nameof(IsConnected));
     }
 

@@ -13,6 +13,7 @@
         <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
         
         <local:BoolToTextConverter x:Key="BoolToTextConverter" />
+        <local:SyncModeNameConverter x:Key="SyncModeName" />
 
         <!-- ============ Tema escuro para campos de entrada (preto + texto branco) ============ -->
         <SolidColorBrush x:Key="InputBackgroundBrush" Color="#000000" />

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using TANKGManager.Core.Localization;
+using TANKGManager.Core.Models;
 
 namespace TANKGManager.App;
 
@@ -12,6 +14,18 @@ public sealed class BoolToTextConverter : IValueConverter
         return (bool)value ? parts[0] : parts[1];
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotImplementedException();
+}
+
+/// <summary>Nome do modo de sincronização no idioma atual (Automático, Ensaio, Desativado...).</summary>
+/// <remarks>
+/// Usado num MultiBinding: o 1º valor é o modo; o 2º é uma ligação a <see cref="Loc.Strings"/>
+/// que só existe para o texto ser recalculado quando o idioma muda.
+/// </remarks>
+public sealed class SyncModeNameConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        values.Length > 0 && values[0] is SyncMode mode ? Loc.SyncModeName(mode) : string.Empty;
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotImplementedException();
 }
 
 public sealed class InverseBoolToVisibilityConverter : IValueConverter

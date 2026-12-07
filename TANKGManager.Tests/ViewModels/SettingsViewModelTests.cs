@@ -1,4 +1,7 @@
+using System.Globalization;
 using Moq;
+using TANKGManager.Core.Localization;
+using TANKGManager.Tests.Core;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
@@ -7,8 +10,11 @@ using TANKGManager.Core.ViewModels;
 
 namespace TANKGManager.Tests.ViewModels;
 
-public sealed class SettingsViewModelTests
+[Collection(LocalizationCollection.Name)]
+public sealed class SettingsViewModelTests : IDisposable
 {
+    public void Dispose() => Loc.SetLanguage(Loc.SourceLanguage);
+
     private readonly Mock<IAppSettingsRepository> _repository = new();
     private readonly Mock<IThemeService> _theme = new();
     private readonly Mock<IAudioEngine> _engine = new();
@@ -24,7 +30,8 @@ public sealed class SettingsViewModelTests
                    .Returns((Func<AppSettings, AppSettings> update) => Task.FromResult(_stored = update(_stored)));
     }
 
-    private SettingsViewModel CreateSut() => new(_repository.Object, _theme.Object, _engine.Object);
+    private SettingsViewModel CreateSut(string systemCulture = "pt-BR") =>
+        new(_repository.Object, _theme.Object, _engine.Object, CultureInfo.GetCultureInfo(systemCulture));
 
     [Fact]
     public void Constructor_StartsWithDefaultGreenWithoutApplyingTheme()
@@ -193,5 +200,71 @@ public sealed class SettingsViewModelTests
         sut.CancelCommand.Execute(null);
         Assert.True(sut.IsBitPerfectEnabled);
         Assert.True(_engine.Object.ExclusiveMode);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_LoadsSavedLanguage_EmptyMeansSystem()
+    {
+        var sut = CreateSut();
+        await sut.InitializeAsync();
+        Assert.Equal(string.Empty, sut.SelectedLanguageCode);
+
+        _stored = _stored with { Language = "es" };
+        await sut.InitializeAsync();
+        Assert.Equal("es", sut.SelectedLanguageCode);
+        Assert.False(sut.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void LanguageOptions_StartWithSystemThenEachLanguageInItsOwnName()
+    {
+        var options = CreateSut().LanguageOptions;
+
+        Assert.Equal(string.Empty, options[0].Code);
+        Assert.Equal(Loc.SupportedLanguages.Count + 1, options.Count);
+        Assert.Contains(options, o => o.Code == "en" && o.DisplayName == "English");
+        Assert.Contains(options, o => o.Code == "de" && o.DisplayName == "Deutsch");
+    }
+
+    [Fact]
+    public async Task Save_WithLanguage_PersistsAndSwitchesAppLanguage()
+    {
+        var sut = CreateSut();
+        await sut.InitializeAsync();
+
+        sut.SelectedLanguageCode = "en";
+        Assert.True(sut.HasUnsavedChanges);
+        await sut.SaveAsync();
+
+        Assert.Equal("en", _stored.Language);
+        Assert.Equal("en", Loc.CurrentLanguage);
+        Assert.Equal("Settings saved.", sut.StatusMessage); // a confirmação já sai no idioma novo
+    }
+
+    [Fact]
+    public async Task Save_WithSystemOption_StoresNullAndFollowsSystemCulture()
+    {
+        _stored = _stored with { Language = "en" };
+        var sut = CreateSut(systemCulture: "fr-FR");
+        await sut.InitializeAsync();
+
+        sut.SelectedLanguageCode = string.Empty;
+        await sut.SaveAsync();
+
+        Assert.Null(_stored.Language);
+        Assert.Equal("fr", Loc.CurrentLanguage);
+    }
+
+    [Fact]
+    public async Task Cancel_RevertsLanguageChoice()
+    {
+        var sut = CreateSut();
+        await sut.InitializeAsync();
+
+        sut.SelectedLanguageCode = "de";
+        sut.Cancel();
+
+        Assert.Equal(string.Empty, sut.SelectedLanguageCode);
+        Assert.Equal(Loc.SourceLanguage, Loc.CurrentLanguage);
     }
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Utils;
@@ -42,7 +43,9 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
             var volume = dto.Volume is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : AppSettings.Default.Volume;
             var midi = string.IsNullOrWhiteSpace(dto.MidiDeviceName) ? null : dto.MidiDeviceName;
 
-            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false);
+            var language = Loc.IsSupported(dto.Language) ? dto.Language!.ToLowerInvariant() : null;
+
+            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -91,7 +94,8 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
                 AccentColor = settings.AccentColorHex,
                 Volume = Math.Round(settings.Volume, 4),
                 MidiDeviceName = settings.MidiDeviceName,
-                ExclusiveMode = settings.ExclusiveMode
+                ExclusiveMode = settings.ExclusiveMode,
+                Language = settings.Language
             }, Options);
         }
         File.Move(temp, _filePath, overwrite: true);
@@ -103,5 +107,6 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
         public double? Volume { get; set; }
         public string? MidiDeviceName { get; set; }
         public bool? ExclusiveMode { get; set; }
+        public string? Language { get; set; }
     }
 }

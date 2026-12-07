@@ -1,9 +1,18 @@
+using System.Globalization;
+using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.Utils;
 
 namespace TANKGManager.Core.ViewModels;
+
+/// <summary>Uma opção da lista de idiomas. Código vazio = seguir o idioma do sistema.</summary>
+public sealed record LanguageOption(string Code, string DisplayName)
+{
+    /// <summary>Nome lido por leitores de tela e mostrado se não houver modelo de exibição.</summary>
+    public override string ToString() => DisplayName;
+}
 
 /// <summary>
 /// Tela de Configurações: escolha da cor de destaque por roda de cores (Matiz/Saturação),
@@ -18,6 +27,8 @@ public sealed class SettingsViewModel : ViewModelBase
     private readonly IThemeService _themeService;
     private readonly IAudioEngine? _audioEngine;
     private bool _isBitPerfectEnabled;
+    private readonly CultureInfo _systemCulture;
+    private string _selectedLanguageCode = string.Empty;
 
     private AppSettings _savedSettings = AppSettings.Default;
     private double _hue;
@@ -48,8 +59,13 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>Pedido para a janela fechar (após Salvar ou Cancelar).</summary>
     public event EventHandler? CloseRequested;
 
-    public SettingsViewModel(IAppSettingsRepository settingsRepository, IThemeService themeService, IAudioEngine? audioEngine = null)
+    public SettingsViewModel(
+        IAppSettingsRepository settingsRepository,
+        IThemeService themeService,
+        IAudioEngine? audioEngine = null,
+        CultureInfo? systemCulture = null)
     {
+        _systemCulture = systemCulture ?? CultureInfo.CurrentUICulture;
         _audioEngine = audioEngine;
         _settingsRepository = settingsRepository ?? throw new ArgumentNullException(nameof(settingsRepository));
         _themeService = themeService ?? throw new ArgumentNullException(nameof(themeService));
@@ -117,9 +133,34 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Idiomas oferecidos: "Automático (idioma do sistema)" e cada idioma pelo próprio nome
+    /// (assim a pessoa reconhece o seu, mesmo com o app em outra língua).
+    /// </summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions =>
+    [
+        new(string.Empty, Loc.T("Settings_LanguageSystem")),
+        .. Loc.SupportedLanguages.Select(l => new LanguageOption(l.Code, l.NativeName))
+    ];
+
+    /// <summary>Código do idioma escolhido ("" = sistema). Vale ao clicar em Salvar.</summary>
+    public string SelectedLanguageCode
+    {
+        get => _selectedLanguageCode;
+        set
+        {
+            if (SetProperty(ref _selectedLanguageCode, value ?? string.Empty))
+                OnPropertyChanged(nameof(HasUnsavedChanges));
+        }
+    }
+
+    private static string ToCode(string? language) => language ?? string.Empty;
+    private static string? FromCode(string code) => string.IsNullOrEmpty(code) ? null : code;
+
     public bool HasUnsavedChanges =>
         !string.Equals(AccentHex, _savedSettings.AccentColorHex, StringComparison.OrdinalIgnoreCase) ||
-        IsBitPerfectEnabled != _savedSettings.ExclusiveMode;
+        IsBitPerfectEnabled != _savedSettings.ExclusiveMode ||
+        SelectedLanguageCode != ToCode(_savedSettings.Language);
 
     public string StatusMessage
     {
@@ -129,12 +170,16 @@ public sealed class SettingsViewModel : ViewModelBase
 
     #endregion
 
+    /// <summary>Limpa a mensagem da última vez (chamado ao abrir a janela de Configurações).</summary>
+    public void ClearStatus() => StatusMessage = string.Empty;
+
     /// <summary>Carrega a preferência salva e aplica a cor no app (chamado na inicialização).</summary>
     public async Task InitializeAsync()
     {
         _savedSettings = await _settingsRepository.LoadAsync();
         SetFromHex(_savedSettings.AccentColorHex);
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
+        SelectedLanguageCode = ToCode(_savedSettings.Language);
         if (_audioEngine is not null) _audioEngine.ExclusiveMode = _savedSettings.ExclusiveMode;
         OnPropertyChanged(nameof(HasUnsavedChanges));
     }
@@ -191,15 +236,22 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             var accent = AccentHex;
             var exclusive = IsBitPerfectEnabled;
-            _savedSettings = await _settingsRepository.UpdateAsync(s => s with { AccentColorHex = accent, ExclusiveMode = exclusive });
+            var language = FromCode(SelectedLanguageCode);
+            _savedSettings = await _settingsRepository.UpdateAsync(s => s with
+            {
+                AccentColorHex = accent,
+                ExclusiveMode = exclusive,
+                Language = language
+            });
             if (_audioEngine is not null) _audioEngine.ExclusiveMode = exclusive;
+            Loc.SetLanguage(Loc.ResolveLanguage(language, _systemCulture));
             OnPropertyChanged(nameof(HasUnsavedChanges));
-            StatusMessage = "Configurações salvas.";
+            StatusMessage = Loc.T("Settings_Saved");
             CloseRequested?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Não foi possível salvar: {ex.Message}";
+            StatusMessage = Loc.T("Settings_SaveFailed", ex.Message);
         }
     }
 
@@ -217,5 +269,6 @@ public sealed class SettingsViewModel : ViewModelBase
         if (!string.Equals(AccentHex, _savedSettings.AccentColorHex, StringComparison.OrdinalIgnoreCase))
             SetFromHex(_savedSettings.AccentColorHex);
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
+        SelectedLanguageCode = ToCode(_savedSettings.Language);
     }
 }

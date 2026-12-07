@@ -24,6 +24,7 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish falhou." }
 
 Get-ChildItem $stage -Filter *.pdb | Remove-Item -Force
 Copy-Item (Join-Path $root 'README.md') $stage
+Copy-Item (Join-Path $root 'README.pt-BR.md') $stage
 
 Compress-Archive -Path $stage -DestinationPath $zip -Force
 Write-Host ""

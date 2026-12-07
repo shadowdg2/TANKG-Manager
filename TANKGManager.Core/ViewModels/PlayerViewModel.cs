@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.Utils;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -24,7 +25,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private string _formattedCurrentTime = "00:00";
     private string _formattedTotalDuration = "00:00";
     private AudioOutputDevice? _selectedOutputDevice;
-    private string _statusMessage = "Pronto para reprodução.";
+    private string _statusMessage = Loc.T("Player_Ready");
     private bool _isSeeking;
     private bool _wasPlayingBeforeSeek;
     private string? _currentAlbumArtPath;
@@ -51,7 +52,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public string Title => CurrentTrack?.Title ?? "Nenhuma música selecionada";
+    public string Title => CurrentTrack?.Title ?? Loc.T("Player_NoTrack");
     public string Artist => CurrentTrack?.Artist ?? "-";
     public string Album => CurrentTrack?.Album ?? "-";
     public bool HasTrack => CurrentTrack is not null;
@@ -232,7 +233,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         if (track.IsOffline)
         {
-            StatusMessage = $"Mídia offline: '{track.Title}' não pode ser reproduzida.";
+            StatusMessage = Loc.T("Player_Offline", track.Title);
             return;
         }
 
@@ -258,12 +259,12 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
             _audioEngine.Play();
             IsPlaying = _audioEngine.State == PlaybackState.Playing;
-            StatusMessage = $"Reproduzindo: {track.Title} - {track.Artist}";
+            StatusMessage = Loc.T("Player_PlayingWithArtist", track.Title, track.Artist);
         }
         catch (Exception ex)
         {
             IsPlaying = false;
-            StatusMessage = $"Falha ao reproduzir '{track.Title}': {ex.Message}";
+            StatusMessage = Loc.T("Player_PlayFailed", track.Title, ex.Message);
         }
     }
 
@@ -283,13 +284,13 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             _audioEngine.Pause();
             IsPlaying = false;
-            StatusMessage = "Reprodução pausada.";
+            StatusMessage = Loc.T("Player_Paused");
         }
         else
         {
             _audioEngine.Play();
             IsPlaying = _audioEngine.State == PlaybackState.Playing;
-            StatusMessage = $"Reproduzindo: {CurrentTrack.Title}";
+            StatusMessage = Loc.T("Player_Playing", CurrentTrack.Title);
         }
     }
 
@@ -298,7 +299,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _audioEngine.Stop();
         IsPlaying = false;
         CurrentPositionMs = 0;
-        StatusMessage = "Reprodução parada.";
+        StatusMessage = Loc.T("Player_Stopped");
     }
 
     public async Task NextTrackAsync()
@@ -311,7 +312,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         else
         {
             Stop();
-            StatusMessage = "Fim da fila de reprodução.";
+            StatusMessage = Loc.T("Player_QueueEnd");
         }
     }
 
@@ -324,7 +325,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             BeginSeek();
             CommitSeek(0);
-            StatusMessage = $"Reiniciando '{CurrentTrack.Title}'.";
+            StatusMessage = Loc.T("Player_Restarting", CurrentTrack.Title);
             return;
         }
 
@@ -447,7 +448,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private void OnAudioEnginePlaybackError(object? sender, string errorMessage)
     {
         IsPlaying = false;
-        StatusMessage = $"Erro de áudio: {errorMessage}";
+        StatusMessage = Loc.T("Player_AudioError", errorMessage);
     }
 
     private static string FormatTime(long milliseconds)

@@ -90,4 +90,27 @@ public sealed class JsonAppSettingsRepositoryTests : IDisposable
         await File.WriteAllTextAsync(FilePath, "{ \"AccentColor\": \"#FFFFFF\", \"Volume\": 7 }");
         Assert.Equal(1.0, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).Volume);
     }
+
+    [Fact]
+    public async Task SaveThenLoad_RoundTripsLanguage()
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6", Language: "es"));
+
+        Assert.Equal("es", (await repo.LoadAsync()).Language);
+    }
+
+    [Theory]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"Language\": \"klingon\" }")]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\" }")]
+    public async Task Load_UnknownOrMissingLanguage_MeansSystemLanguage(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        await File.WriteAllTextAsync(FilePath, content);
+
+        var loaded = await new JsonAppSettingsRepository(FilePath).LoadAsync();
+
+        Assert.Null(loaded.Language);
+        Assert.Equal("#8B5CF6", loaded.AccentColorHex); // um campo ruim não derruba os outros
+    }
 }

@@ -6,6 +6,7 @@ using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using CorePlaybackState = TANKGManager.Core.Models.PlaybackState;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Audio;
 
@@ -173,13 +174,13 @@ public sealed class NAudioEngine : IAudioEngine
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (track.IsOffline)
-            throw new AudioFileAccessException($"A música '{track.Title}' está marcada como mídia offline.");
+            throw new AudioFileAccessException(Loc.T("Audio_Offline", track.Title));
 
         if (!File.Exists(track.FilePath))
-            throw new AudioFileAccessException($"Arquivo de áudio não encontrado: '{track.FilePath}'.");
+            throw new AudioFileAccessException(Loc.T("Audio_FileNotFound", track.FilePath));
 
         if (!SupportedAudioFormats.IsSupported(track.FilePath))
-            throw new UnsupportedAudioFormatException($"Formato de áudio não suportado: '{track.FilePath}'.");
+            throw new UnsupportedAudioFormatException(Loc.T("Audio_Unsupported", track.FilePath));
 
         lock (_syncLock)
         {
@@ -199,7 +200,7 @@ public sealed class NAudioEngine : IAudioEngine
             catch (Exception ex) when (ex is not AudioFileAccessException and not UnsupportedAudioFormatException)
             {
                 ReleaseAllMediaLocked();
-                throw new AudioFileAccessException($"Falha ao abrir o arquivo de áudio '{track.FilePath}'.", ex);
+                throw new AudioFileAccessException(Loc.T("Audio_OpenFailed", track.FilePath), ex);
             }
         }
 
@@ -233,7 +234,7 @@ public sealed class NAudioEngine : IAudioEngine
             {
                 ReleaseOutputLocked();
                 State = CorePlaybackState.Stopped;
-                errorMessage = $"Erro ao iniciar reprodução de áudio: {ex.Message}";
+                errorMessage = Loc.T("Audio_StartFailed", ex.Message);
             }
         }
 
@@ -328,12 +329,12 @@ public sealed class NAudioEngine : IAudioEngine
                 {
                     wasapiOut?.Dispose();
                     wasapiOut = null;
-                    description = $"Compartilhado (exclusivo indisponível: {ex.Message})";
+                    description = Loc.T("Output_SharedExclusiveUnavailable", ex.Message);
                 }
             }
             else
             {
-                description = "Compartilhado (o dispositivo não aceita este formato em modo exclusivo)";
+                description = Loc.T("Output_SharedFormatRejected");
             }
 
             if (wasapiOut is null)
@@ -345,7 +346,7 @@ public sealed class NAudioEngine : IAudioEngine
         }
         else
         {
-            description = "Compartilhado (mixer do Windows)";
+            description = Loc.T("Output_Shared");
         }
 
         if (wasapiOut is null)
@@ -373,7 +374,7 @@ public sealed class NAudioEngine : IAudioEngine
             {
                 ReleaseOutputLocked();
                 State = CorePlaybackState.Stopped;
-                error = $"Dispositivo de áudio interrompido: {e.Exception.Message}";
+                error = Loc.T("Audio_DeviceInterrupted", e.Exception.Message);
             }
             else if (_audioFileReader is not null && _audioFileReader.Position >= _audioFileReader.Length)
             {

@@ -2,6 +2,7 @@ using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Library;
 
@@ -77,13 +78,13 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
 
         var fullPath = Path.GetFullPath(newFilePath);
         if (!File.Exists(fullPath))
-            throw new AudioFileAccessException($"Novo arquivo não encontrado: '{fullPath}'.");
+            throw new AudioFileAccessException(Loc.T("Err_NewFileNotFound", fullPath));
 
         if (!SupportedAudioFormats.IsSupported(fullPath))
         {
             var extension = Path.GetExtension(fullPath);
             throw new UnsupportedAudioFormatException(
-                $"Extensão '{extension}' não suportada. Formatos aceitos: .mp3, .wav, .flac.");
+                Loc.T("Err_ExtensionNotSupported", extension));
         }
 
         var newHash = await _fileHasher.ComputeSha256Async(fullPath, cancellationToken).ConfigureAwait(false);
@@ -92,14 +93,14 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
         if (trackWithSamePath is not null && trackWithSamePath.Id != trackId)
         {
             throw new DuplicateEntityException(
-                $"O caminho '{fullPath}' já está associado a outra música da biblioteca.");
+                Loc.T("Err_PathInUse", fullPath));
         }
 
         var trackWithSameHash = await _trackRepository.GetByFileHashAsync(newHash, cancellationToken).ConfigureAwait(false);
         if (trackWithSameHash is not null && trackWithSameHash.Id != trackId)
         {
             throw new DuplicateEntityException(
-                "O arquivo selecionado possui o mesmo conteúdo (hash) de outra música já existente na biblioteca.");
+                Loc.T("Err_SameContent"));
         }
 
         var relinked = new Track(

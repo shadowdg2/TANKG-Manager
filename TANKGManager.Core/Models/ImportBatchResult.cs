@@ -1,3 +1,5 @@
+using TANKGManager.Core.Localization;
+
 namespace TANKGManager.Core.Models;
 
 /// <summary>Uma música que não pôde ser importada, com o motivo legível.</summary>
@@ -27,11 +29,11 @@ public sealed class ImportBatchResult
     {
         get
         {
-            var parts = new List<string> { Imported.Count == 1 ? "1 música importada" : $"{Imported.Count} músicas importadas" };
+            var parts = new List<string> { Imported.Count == 1 ? Loc.T("Import_OneImported") : Loc.T("Import_ManyImported", Imported.Count) };
             if (Duplicates.Count > 0)
-                parts.Add(Duplicates.Count == 1 ? "1 já existia" : $"{Duplicates.Count} já existiam");
+                parts.Add(Duplicates.Count == 1 ? Loc.T("Import_OneDuplicate") : Loc.T("Import_ManyDuplicates", Duplicates.Count));
             if (Failures.Count > 0)
-                parts.Add(Failures.Count == 1 ? "1 com erro" : $"{Failures.Count} com erro");
+                parts.Add(Failures.Count == 1 ? Loc.T("Import_OneFailed") : Loc.T("Import_ManyFailed", Failures.Count));
             return string.Join(" · ", parts) + ".";
         }
     }
@@ -46,14 +48,14 @@ public sealed class ImportBatchResult
             if (Duplicates.Count > 0)
             {
                 lines.Add(string.Empty);
-                lines.Add("Já estavam na biblioteca:");
+                lines.Add(Loc.T("Import_AlreadyInLibrary"));
                 lines.AddRange(Abbreviate(Duplicates.Select(Path.GetFileName).Select(n => $"  • {n}")));
             }
 
             if (Failures.Count > 0)
             {
                 lines.Add(string.Empty);
-                lines.Add("Não foi possível importar:");
+                lines.Add(Loc.T("Import_CouldNotImport"));
                 lines.AddRange(Abbreviate(Failures.Select(f => $"  • {f.FileName} — {f.Reason}")));
             }
 
@@ -67,6 +69,6 @@ public sealed class ImportBatchResult
         foreach (var line in list.Take(MaxListedFiles))
             yield return line;
         if (list.Count > MaxListedFiles)
-            yield return $"  … e mais {list.Count - MaxListedFiles}";
+            yield return "  " + Loc.T("Import_AndMore", list.Count - MaxListedFiles);
     }
 }

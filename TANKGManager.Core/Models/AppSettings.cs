@@ -9,11 +9,13 @@ namespace TANKGManager.Core.Models;
 /// <param name="Volume">Posição da barra de volume (0..1, escala perceptual).</param>
 /// <param name="MidiDeviceName">Última interface MIDI conectada (reconectada ao abrir o app).</param>
 /// <param name="ExclusiveMode">Reprodução bit-perfect (WASAPI exclusivo).</param>
+/// <param name="Language">Idioma escolhido ("pt", "en"...). Nulo = idioma do sistema.</param>
 public sealed record AppSettings(
     string AccentColorHex,
     double Volume = 1.0,
     string? MidiDeviceName = null,
-    bool ExclusiveMode = false)
+    bool ExclusiveMode = false,
+    string? Language = null)
 {
     public static AppSettings Default { get; } = new(ColorMath.DefaultAccentHex);
 }

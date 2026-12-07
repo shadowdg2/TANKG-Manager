@@ -2,6 +2,7 @@ using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Import;
 
@@ -31,13 +32,13 @@ public sealed class TrackImportService : ITrackImportService
 
         var fullPath = Path.GetFullPath(filePath);
         if (!File.Exists(fullPath))
-            throw new AudioFileAccessException($"Arquivo de áudio não encontrado: '{fullPath}'.");
+            throw new AudioFileAccessException(Loc.T("Audio_FileNotFound", fullPath));
 
         if (!SupportedAudioFormats.IsSupported(fullPath))
         {
             var extension = Path.GetExtension(fullPath);
             throw new UnsupportedAudioFormatException(
-                $"Extensão '{extension}' não suportada. Formatos aceitos: .mp3, .wav, .flac.");
+                Loc.T("Err_ExtensionNotSupported", extension));
         }
 
         var fileHash = await _fileHasher.ComputeSha256Async(fullPath, cancellationToken).ConfigureAwait(false);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using TANKGManager.App.Services;
@@ -7,6 +8,7 @@ using TANKGManager.Infrastructure.Audio;
 using TANKGManager.Infrastructure.Import;
 using TANKGManager.Infrastructure.Library;
 using TANKGManager.Infrastructure.Persistence;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.App;
 
@@ -34,6 +36,9 @@ public partial class App : Application
             // para o app já nascer com a cor escolhida.
             var settingsRepository = new JsonAppSettingsRepository(Path.Combine(localAppData, "TANKGManager", "settings.json"));
             var savedSettings = await settingsRepository.LoadAsync();
+
+            // Idioma: o escolhido nas Configurações ou, sem escolha, o do Windows.
+            Loc.SetLanguage(Loc.ResolveLanguage(savedSettings.Language, CultureInfo.CurrentUICulture));
 
             var connectionFactory = SqliteConnectionFactory.FromFilePath(databasePath);
             var initializer = new DatabaseInitializer(connectionFactory);
@@ -89,6 +94,18 @@ public partial class App : Application
                 SettingsViewModel = settingsViewModel
             };
             MainWindow = mainWindow;
+
+            // Troca de idioma nas Configurações: os textos do XAML se atualizam sozinhos;
+            // aqui relemos os textos montados nos ViewModels.
+            Loc.LanguageChanged += (_, _) =>
+            {
+                libraryViewModel.RefreshLocalizedText();
+                _playerViewModel.RefreshAllBindings();
+                syncMappingViewModel.RefreshAllBindings();
+                syncMappingViewModel.Timeline.RefreshLocalizedText();
+                _midiViewModel.RefreshLocalizedText();
+                settingsViewModel.RefreshAllBindings();
+            };
             mainWindow.Show();
 
             // Conecta a USB-MIDI automaticamente (a última usada ou a TANK-G).
@@ -99,8 +116,8 @@ public partial class App : Application
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Falha ao inicializar o TANK-G Manager:\n{ex.Message}",
-                "Erro de Inicialização",
+                Loc.T("Dlg_StartupErrorText", ex.Message),
+                Loc.T("Dlg_StartupErrorTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);

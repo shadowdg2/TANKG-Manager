@@ -1,91 +1,103 @@
 # TANK-G Manager
 
-Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **automação MIDI** para a pedaleira **Valeton TANK-G**: enquanto a música toca, o app troca os presets da pedaleira sozinho, no momento certo.
+🌐 **English** · [Português](README.pt-BR.md)
+
+A Windows app that combines a **local music library** with **MIDI automation** for the **Valeton TANK-G** guitar multi-effects pedal: while a song plays, the app switches the pedal's presets for you, at exactly the right moment.
+
+The interface is available in **English, Portuguese, Spanish, French and German**.
 
 ---
 
-## 📸 Capturas de tela
+## 📸 Screenshots
 
-**Biblioteca com álbuns, linha do tempo e player**
-![Tela principal com álbuns, linha do tempo de presets e player](docs/screenshots/1.png)
+> The screenshots show the interface in Portuguese. Choose your language in ⚙ Settings.
 
-**Linha do tempo:** cada marcador troca o preset da TANK-G no momento exato da música
-![Editor de linha do tempo com marcadores de preset sobre a forma de onda](docs/screenshots/2.png)
+**Library with albums, timeline and player**
+![Main window with albums, preset timeline and player](docs/screenshots/1.png)
 
-**Setlist com ordem personalizada:** arraste as músicas para reordenar
-![Setlist sendo reordenada por arrastar](docs/screenshots/3.png)
+**Timeline:** each marker switches the TANK-G preset at an exact point of the song
+![Timeline editor with preset markers over the waveform](docs/screenshots/2.png)
 
-**Configurações:** cor de destaque e reprodução bit-perfect
-<img src="docs/screenshots/4.png" alt="Janela de configurações com roda de cores e opção bit-perfect" width="420">
+**Setlist with a custom order:** drag songs to reorder them
+![Setlist being reordered by dragging](docs/screenshots/3.png)
 
----
-
-## 📥 Instalação (usuário final)
-
-1. Baixe o arquivo `TANK-G-Manager-v1.0.0-win-x64.zip` na página de [Releases](../../releases).
-2. Extraia a pasta em um lugar definitivo, por exemplo `C:\Programas\TANK-G Manager`.
-3. Abra `TANKGManager.App.exe`. Para criar um atalho, clique com o botão direito no `.exe` e escolha **Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)**.
-
-> Não é preciso instalar o .NET: o pacote já vem com tudo.
-> O Windows SmartScreen pode avisar "aplicativo não reconhecido" porque o app não tem assinatura digital. Nesse caso, clique em **Mais informações → Executar assim mesmo**.
-
-**Requisitos:** Windows 10 ou 11 (64 bits). Uma TANK-G (ou outra interface MIDI) ligada via USB é opcional, porque o player funciona sem ela.
+**Settings:** accent color and bit-perfect playback
+<img src="docs/screenshots/4.png" alt="Settings window with color wheel and bit-perfect option" width="420">
 
 ---
 
-## 📖 Guia de uso
+## 📥 Installation
 
-### 1. Importar músicas
-- Clique em **+ Importar Músicas** e selecione uma ou **várias** músicas de uma vez. Para marcar várias, segure Ctrl ou Shift.
-- Formatos: MP3, FLAC, WAV, M4A/AAC, OGG e outros suportados pelo Windows.
-- Os arquivos **não são copiados**. O app só guarda o caminho deles.
-- No fim, um resumo mostra quantas músicas entraram, quais já existiam e quais deram erro.
+1. Download `TANK-G-Manager-v1.0.1-win-x64.zip` from the [Releases](../../releases) page.
+2. Extract the folder to a permanent place, for example `C:\Programs\TANK-G Manager`.
+3. Run `TANKGManager.App.exe`. To create a shortcut, right-click the `.exe` and choose **Show more options → Send to → Desktop (create shortcut)**.
 
-### 2. Navegar pela biblioteca
-- Use a barra lateral para ver **Todas as músicas**, **Álbuns** (com capa) e **Artistas**.
-- Use o botão ▶ da linha (ou o botão direito → Tocar) para tocar.
+> You don't need to install .NET: everything is included in the package.
+> Windows SmartScreen may show an "unrecognized app" warning because the app is not digitally signed. If so, click **More info → Run anyway**.
+
+**Requirements:** Windows 10 or 11 (64-bit). A TANK-G (or any other MIDI interface) connected over USB is optional: the player works without it.
+
+---
+
+## 📖 User guide
+
+### 1. Import songs
+- Click **+ Import Songs** and select one or **several** songs at once (hold Ctrl or Shift to select more than one).
+- Supported formats: MP3, FLAC and WAV.
+- Files are **not copied**. The app only stores where they are.
+- At the end, a summary shows how many songs were imported, which ones were already in the library and which ones failed.
+
+### 2. Browse the library
+- Use the sidebar to see **All Songs**, **Albums** (with cover art) and **Artists**.
+- Click the ▶ button on a row (or right-click → Play) to play a song.
 
 ### 3. Setlists
-- Crie uma setlist na barra lateral e adicione músicas a ela pelo **menu do botão direito → Adicionar à Setlist**.
-- Para mudar a ordem, **arraste as músicas** dentro da setlist. Uma linha colorida mostra onde a música vai cair.
+- Create a setlist in the sidebar and add songs with **right-click → Add to Setlist**.
+- To change the order, **drag the songs** inside the setlist. A colored line shows where the song will land.
 
 ### 4. Player
-- Use os controles de anterior, play/pause, parar e próxima. A barra de progresso aceita clique e arraste.
-- O **volume** é logarítmico, com um ajuste fino natural, e é lembrado entre sessões.
-- Abaixo do artista aparece a saída de áudio em uso, por exemplo "Bit-perfect · 44.1 kHz / 16-bit".
+- Use previous, play/pause, stop and next. You can click or drag the progress bar.
+- **Volume** uses a logarithmic scale, so small adjustments feel natural, and it is remembered between sessions.
+- Below the artist name you can see the current audio output, e.g. "Bit-perfect · 44.1 kHz · 16-bit".
 
-### 5. MIDI e a TANK-G
-- Ao abrir, o app **conecta sozinho** à última interface usada, ou a uma cujo nome contenha "TANK"/"Valeton".
-- O painel MIDI permite trocar de dispositivo e testar o envio de presets (Program Change).
+### 5. MIDI and the TANK-G
+- On startup the app **connects automatically** to the last interface you used, or to one whose name contains "TANK" or "Valeton".
+- The MIDI bar lets you switch devices and test sending presets (Program Change).
 
-### 6. Sincronizar presets com a música
-- **Mapeamento rápido:** associe a música a um preset fixo, que é enviado quando ela começa.
-- **Linha do tempo:** no editor de timeline, adicione **marcadores** com o preset que deve entrar em cada momento, como o solo ou o refrão. Arraste os marcadores para ajustar o tempo. Durante a reprodução, cada preset é enviado na hora certa, inclusive quando você pula para outro trecho.
+### 6. Sync presets with the music
+- **Timeline:** click the waveform to add a **marker** with the preset that should kick in at that moment (a solo, a chorus...). Drag markers or use the fine-tuning buttons to adjust their time.
+- **Mark (M):** while a song is playing, click this button to mark the current moment and pick the preset right away.
+- **Preset 0ms:** sets the preset for the beginning of the song. It is required for Automatic mode.
+- **Sync modes:**
+  - **Automatic:** sends the presets to the pedal while the song plays, even when you jump to another part.
+  - **Rehearsal:** shows the markers but sends nothing to the pedal.
+  - **Disabled:** just plays the music.
 
-### 7. Configurações (⚙)
-- **Cor de destaque:** escolha a cor na roda de cores. A pré-visualização é imediata e você confirma em Salvar.
-- **Bit-perfect (modo exclusivo):** envia o áudio à placa sem mixagem nem reamostragem, como o WASAPI Exclusive do foobar2000. Outros programas ficam sem som enquanto o app toca. Se a placa não aceitar o formato, o app volta sozinho ao modo compartilhado.
+### 7. Settings (⚙)
+- **Accent color:** pick a color on the color wheel. The preview is instant; confirm with Save.
+- **Language:** English, Portuguese, Spanish, French or German. The default, "Automatic", follows your Windows language (or English if Windows uses another language). The change applies immediately, without restarting.
+- **Bit-perfect (exclusive mode):** sends audio to the sound card without mixing or resampling, like foobar2000's WASAPI Exclusive output. Other programs are muted while the app plays. If the sound card doesn't accept the file's format, the app falls back to shared mode automatically.
 
-### 8. Remover ou relocalizar músicas
-- Use o botão **✕** da linha, ou o botão direito → **Remover**, para tirar a música da biblioteca. O arquivo no disco **não é apagado**.
-- Se você mover um arquivo de lugar, a música aparece como offline. Use **Relocalizar** para apontar o novo caminho, sem perder os mapeamentos.
+### 8. Remove or locate songs
+- Use the **✕** button on a row, or right-click → **Remove from library**, to remove a song. The file on disk is **not deleted**.
+- If you move a file, the song shows up as offline. Use **Locate** to point to its new path without losing its mappings.
 
-### 9. Onde ficam meus dados
-- Biblioteca, setlists, mapeamentos e configurações ficam em `%LocalAppData%\TANKGManager`.
-- Para levar tudo para outro PC, copie essa pasta.
+### 9. Where is my data?
+- Library, setlists, mappings and settings are stored in `%LocalAppData%\TANKGManager`.
+- To move everything to another PC, copy that folder.
 
 ---
 
-## 🛠 Desenvolvimento
+## 🛠 Development
 
-**Pré-requisitos:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-| Projeto | Conteúdo |
+| Project | Contents |
 |---|---|
-| `TANKGManager.App` | Interface WPF |
-| `TANKGManager.Core` | Modelos, ViewModels e regras de negócio |
-| `TANKGManager.Infrastructure` | SQLite, áudio (NAudio), MIDI, metadados (TagLib) |
-| `TANKGManager.Tests` | Testes automatizados (xUnit + Moq) |
+| `TANKGManager.App` | WPF user interface |
+| `TANKGManager.Core` | Models, ViewModels, business rules and translations |
+| `TANKGManager.Infrastructure` | SQLite, audio (NAudio), MIDI, metadata (TagLib) |
+| `TANKGManager.Tests` | Automated tests (xUnit + Moq) |
 
 ```powershell
 dotnet build
@@ -93,14 +105,16 @@ dotnet test
 dotnet run --project TANKGManager.App
 ```
 
-- `Instalar TANK-G.cmd` instala no próprio PC, em `%LocalAppData%\Programs`, e cria atalhos.
-- `Gerar-Release.ps1` gera o `.zip` self-contained em `release\` para anexar ao GitHub Release.
+- `Instalar TANK-G.cmd` installs the app on your own PC (in `%LocalAppData%\Programs`) and creates shortcuts.
+- `Gerar-Release.ps1` builds the self-contained `.zip` in `release\` to attach to a GitHub Release.
 
-Mais detalhes de arquitetura em [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+**Translations** live in `TANKGManager.Core/Localization/Translations.*.cs`, one file per language. To add a language, copy `Translations.En.cs`, translate the values and register it in `Loc.cs` (`SupportedLanguages` and `Tables`). A test checks that every language has all the keys and placeholders.
+
+Architecture details (in Portuguese) are in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ---
 
-## Créditos
+## Credits
 
-- Ícones dos controles de mídia: [Vecteezy.com](https://www.vecteezy.com) (licença gratuita com atribuição).
-- Bibliotecas: [NAudio](https://github.com/naudio/NAudio), [TagLib#](https://github.com/mono/taglib-sharp), [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/).
+- Media control icons: [Vecteezy.com](https://www.vecteezy.com) (free license with attribution).
+- Libraries: [NAudio](https://github.com/naudio/NAudio), [TagLib#](https://github.com/mono/taglib-sharp), [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/).

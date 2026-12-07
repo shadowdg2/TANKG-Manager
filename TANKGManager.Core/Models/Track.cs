@@ -1,3 +1,5 @@
+using TANKGManager.Core.Localization;
+
 namespace TANKGManager.Core.Models;
 
 /// <summary>
@@ -45,8 +47,8 @@ public sealed class Track
         FilePath = filePath.Trim();
         FileHash = fileHash.Trim();
         Title = title.Trim();
-        Artist = string.IsNullOrWhiteSpace(artist) ? "Artista Desconhecido" : artist.Trim();
-        Album = string.IsNullOrWhiteSpace(album) ? "Álbum Desconhecido" : album.Trim();
+        Artist = string.IsNullOrWhiteSpace(artist) ? Loc.T("Track_UnknownArtist") : artist.Trim();
+        Album = string.IsNullOrWhiteSpace(album) ? Loc.T("Track_UnknownAlbum") : album.Trim();
         TrackNumber = trackNumber;
         DurationMs = durationMs;
         IsOffline = isOffline;

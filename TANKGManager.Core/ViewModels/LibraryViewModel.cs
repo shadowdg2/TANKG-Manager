@@ -3,6 +3,7 @@ using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -24,13 +25,30 @@ public sealed class LibraryViewModel : ViewModelBase
     private LibraryNavigationMode _navigationMode = LibraryNavigationMode.AllTracks;
     private SetlistItemViewModel? _selectedSetlist;
     private TrackItemViewModel? _selectedTrack;
-    private string _statusMessage = "Biblioteca pronta.";
+    private string _statusMessage = Loc.T("Status_LibraryReady");
     private bool _isBusy;
 
     public ObservableCollection<TrackItemViewModel> DisplayedTracks { get; } = [];
     public ObservableCollection<ArtistGroupViewModel> ArtistGroups { get; } = [];
     public ObservableCollection<AlbumGroupViewModel> Albums { get; } = [];
     public ObservableCollection<SetlistItemViewModel> Setlists { get; } = [];
+
+    /// <summary>
+    /// Depois de uma troca de idioma: relê os textos montados no código (título da tela,
+    /// "N músicas" dos álbuns, selo de mídia offline...).
+    /// </summary>
+    public void RefreshLocalizedText()
+    {
+        RefreshAllBindings();
+        var albums = Albums.Concat(ArtistGroups.SelectMany(a => a.Albums));
+        if (SelectedAlbum is not null) albums = albums.Append(SelectedAlbum);
+        foreach (var album in albums)
+        {
+            album.RefreshAllBindings();
+            foreach (var track in album.Tracks) track.RefreshAllBindings();
+        }
+        foreach (var track in DisplayedTracks) track.RefreshAllBindings();
+    }
 
     public PlayerViewModel PlayerViewModel { get; }
 
@@ -85,11 +103,11 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public string CurrentViewTitle => NavigationMode switch
     {
-        LibraryNavigationMode.AllTracks => "Todas as Músicas",
-        LibraryNavigationMode.Artists => "Artistas",
-        LibraryNavigationMode.Albums => "Álbuns",
-        LibraryNavigationMode.Setlist => SelectedSetlist is not null ? $"Setlist: {SelectedSetlist.Name}" : "Setlist",
-        _ => "Biblioteca"
+        LibraryNavigationMode.AllTracks => Loc.T("Nav_AllSongs"),
+        LibraryNavigationMode.Artists => Loc.T("Nav_Artists"),
+        LibraryNavigationMode.Albums => Loc.T("Nav_Albums"),
+        LibraryNavigationMode.Setlist => SelectedSetlist is not null ? Loc.T("Header_SetlistNamed", SelectedSetlist.Name) : Loc.T("Header_Setlist"),
+        _ => Loc.T("Header_Library")
     };
 
     public SetlistItemViewModel? SelectedSetlist
@@ -231,7 +249,7 @@ public sealed class LibraryViewModel : ViewModelBase
         try
         {
             await ReloadDataInternalAsync();
-            StatusMessage = $"{_allTracks.Count} música(s) e {Setlists.Count} setlist(s) carregadas.";
+            StatusMessage = Loc.T("Status_Loaded", _allTracks.Count, Setlists.Count);
         }
         finally
         {
@@ -260,7 +278,7 @@ public sealed class LibraryViewModel : ViewModelBase
             default:
                 var result = await ImportTracksFromPathsAsync(paths);
                 if (result.HasProblems)
-                    _interactionService.ShowInfo("Importação concluída", result.DetailedReport);
+                    _interactionService.ShowInfo(Loc.T("Dlg_ImportDoneTitle"), result.DetailedReport);
                 break;
         }
     }
@@ -280,7 +298,7 @@ public sealed class LibraryViewModel : ViewModelBase
             for (var i = 0; i < filePaths.Count; i++)
             {
                 var path = filePaths[i];
-                StatusMessage = $"Importando {i + 1} de {filePaths.Count}: {Path.GetFileName(path)}...";
+                StatusMessage = Loc.T("Status_Importing", i + 1, filePaths.Count, Path.GetFileName(path));
 
                 try
                 {
@@ -324,22 +342,22 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             var imported = await _trackImportService.ImportTrackAsync(filePath);
             await ReloadDataInternalAsync();
-            StatusMessage = $"Música importada: {imported.Title} ({imported.Artist}).";
+            StatusMessage = Loc.T("Status_Imported", imported.Title, imported.Artist);
         }
         catch (DuplicateEntityException)
         {
-            StatusMessage = "Importação ignorada: esta música já existe na biblioteca.";
-            _interactionService.ShowInfo("Música duplicada", "Este arquivo (ou outro idêntico) já está cadastrado na biblioteca.");
+            StatusMessage = Loc.T("Status_ImportDuplicate");
+            _interactionService.ShowInfo(Loc.T("Dlg_DuplicateTitle"), Loc.T("Dlg_DuplicateText"));
         }
         catch (UnsupportedAudioFormatException ex)
         {
             StatusMessage = ex.Message;
-            _interactionService.ShowError("Formato não suportado", ex.Message);
+            _interactionService.ShowError(Loc.T("Dlg_UnsupportedTitle"), ex.Message);
         }
         catch (AudioFileAccessException ex)
         {
             StatusMessage = ex.Message;
-            _interactionService.ShowError("Erro ao ler arquivo", ex.Message);
+            _interactionService.ShowError(Loc.T("Dlg_ReadErrorTitle"), ex.Message);
         }
         finally
         {
@@ -355,8 +373,7 @@ public sealed class LibraryViewModel : ViewModelBase
             var report = await _integrityService.VerifyLibraryAsync();
             await ReloadDataInternalAsync();
             StatusMessage =
-                $"Integridade verificada: {report.TotalTracksChecked} faixa(s), " +
-                $"{report.TotalOfflineCount} offline ({report.MarkedOfflineCount} nova(s), {report.RestoredOnlineCount} restaurada(s)).";
+                Loc.T("Status_Integrity", report.TotalTracksChecked, report.TotalOfflineCount, report.MarkedOfflineCount, report.RestoredOnlineCount);
         }
         finally
         {
@@ -384,17 +401,17 @@ public sealed class LibraryViewModel : ViewModelBase
             var relinked = await _integrityService.RelinkTrackAsync(trackId, newFilePath);
             _albumArtByTrack.Remove(trackId); // arquivo voltou: a capa deve ser lida de novo
             await ReloadDataInternalAsync();
-            StatusMessage = $"Arquivo relocalizado: {relinked.Title}.";
+            StatusMessage = Loc.T("Status_Relocated", relinked.Title);
         }
         catch (DuplicateEntityException ex)
         {
             StatusMessage = ex.Message;
-            _interactionService.ShowError("Conflito na relocalização", ex.Message);
+            _interactionService.ShowError(Loc.T("Dlg_RelocateConflictTitle"), ex.Message);
         }
         catch (Exception ex) when (ex is UnsupportedAudioFormatException or AudioFileAccessException or EntityNotFoundException)
         {
             StatusMessage = ex.Message;
-            _interactionService.ShowError("Erro ao relocalizar", ex.Message);
+            _interactionService.ShowError(Loc.T("Dlg_RelocateErrorTitle"), ex.Message);
         }
         finally
         {
@@ -408,8 +425,8 @@ public sealed class LibraryViewModel : ViewModelBase
             return;
 
         var confirmed = _interactionService.Confirm(
-            "Remover da biblioteca",
-            $"Deseja remover '{trackItem.Title}' da biblioteca?\n\nO arquivo original no disco NÃO será excluído.");
+            Loc.T("Dlg_RemoveTitle"),
+            Loc.T("Dlg_RemoveText", trackItem.Title));
 
         if (!confirmed)
             return;
@@ -419,7 +436,7 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             await _integrityService.RemoveTrackAsync(trackItem.Id);
             await ReloadDataInternalAsync();
-            StatusMessage = $"'{trackItem.Title}' removida da biblioteca (arquivo preservado no disco).";
+            StatusMessage = Loc.T("Status_Removed", trackItem.Title);
         }
         finally
         {
@@ -429,7 +446,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public async Task CreateSetlistAsync()
     {
-        var name = _interactionService.PromptForText("Nova Setlist", "Digite o nome da nova Setlist:");
+        var name = _interactionService.PromptForText(Loc.T("Dlg_NewSetlistTitle"), Loc.T("Dlg_NewSetlistPrompt"));
         if (string.IsNullOrWhiteSpace(name))
             return;
 
@@ -447,7 +464,7 @@ public sealed class LibraryViewModel : ViewModelBase
             // continuava em outra visão — e clicar nela não fazia nada, pois já "estava selecionada").
             NavigationMode = LibraryNavigationMode.Setlist;
             await LoadSelectedSetlistTracksAsync();
-            StatusMessage = $"Setlist '{created.Name}' criada.";
+            StatusMessage = Loc.T("Status_SetlistCreated", created.Name);
         }
         catch (DuplicateEntityException ex)
         {
@@ -466,7 +483,7 @@ public sealed class LibraryViewModel : ViewModelBase
         if (SelectedSetlist is null)
             return;
 
-        var newName = _interactionService.PromptForText("Renomear Setlist", "Novo nome da Setlist:", SelectedSetlist.Name);
+        var newName = _interactionService.PromptForText(Loc.T("Dlg_RenameSetlistTitle"), Loc.T("Dlg_RenameSetlistPrompt"), SelectedSetlist.Name);
         if (string.IsNullOrWhiteSpace(newName))
             return;
 
@@ -484,7 +501,7 @@ public sealed class LibraryViewModel : ViewModelBase
             var updated = new Setlist(existing.Id, newName, existing.CreatedAt);
             await _setlistRepository.UpdateAsync(updated);
             await ReloadSetlistsAsync(selectSetlistId: existing.Id);
-            StatusMessage = $"Setlist renomeada para '{updated.Name}'.";
+            StatusMessage = Loc.T("Status_SetlistRenamed", updated.Name);
         }
         catch (DuplicateEntityException ex)
         {
@@ -504,8 +521,8 @@ public sealed class LibraryViewModel : ViewModelBase
             return;
 
         var confirmed = _interactionService.Confirm(
-            "Excluir Setlist",
-            $"Deseja excluir a setlist '{SelectedSetlist.Name}'?\n\nAs músicas continuarão na sua biblioteca.");
+            Loc.T("Dlg_DeleteSetlistTitle"),
+            Loc.T("Dlg_DeleteSetlistText", SelectedSetlist.Name));
 
         if (!confirmed)
             return;
@@ -523,7 +540,7 @@ public sealed class LibraryViewModel : ViewModelBase
         }
 
         await ReloadDataInternalAsync();
-        StatusMessage = "Setlist excluída.";
+        StatusMessage = Loc.T("Status_SetlistDeleted");
     }
 
     public async Task AddTrackToSetlistInteractiveAsync(TrackItemViewModel? trackItem)
@@ -533,7 +550,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
         if (Setlists.Count == 0)
         {
-            _interactionService.ShowInfo("Nenhuma Setlist", "Crie uma Setlist primeiro no painel lateral para adicionar músicas.");
+            _interactionService.ShowInfo(Loc.T("Dlg_NoSetlistTitle"), Loc.T("Dlg_NoSetlistText"));
             return;
         }
 
@@ -554,12 +571,12 @@ public sealed class LibraryViewModel : ViewModelBase
                 await LoadSelectedSetlistTracksAsync();
             }
 
-            StatusMessage = "Música adicionada à Setlist.";
+            StatusMessage = Loc.T("Status_AddedToSetlist");
         }
         catch (DuplicateEntityException)
         {
-            StatusMessage = "Esta música já está nesta Setlist.";
-            _interactionService.ShowInfo("Já adicionada", "Esta música já faz parte da Setlist selecionada.");
+            StatusMessage = Loc.T("Status_AlreadyInSetlist");
+            _interactionService.ShowInfo(Loc.T("Dlg_AlreadyAddedTitle"), Loc.T("Dlg_AlreadyAddedText"));
         }
     }
 
@@ -590,7 +607,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
         await _setlistRepository.ReorderTracksAsync(SelectedSetlist.Id, orderedIds);
         await LoadSelectedSetlistTracksAsync();
-        StatusMessage = $"Ordem atualizada na Setlist '{SelectedSetlist.Name}'.";
+        StatusMessage = Loc.T("Status_SetlistReordered", SelectedSetlist.Name);
     }
 
     private int IndexOfDisplayed(Guid trackId)
@@ -607,7 +624,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
         await _setlistRepository.RemoveTrackAsync(SelectedSetlist.Id, trackItem.Id);
         await LoadSelectedSetlistTracksAsync();
-        StatusMessage = $"'{trackItem.Title}' removida da Setlist '{SelectedSetlist.Name}'.";
+        StatusMessage = Loc.T("Status_RemovedFromSetlist", trackItem.Title, SelectedSetlist.Name);
     }
 
     /// <summary>Abre a página de um álbum na visão Álbuns.</summary>

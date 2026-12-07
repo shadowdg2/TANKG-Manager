@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Infrastructure.Persistence;
 
@@ -39,7 +40,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintErrorCode)
         {
             throw new DuplicateEntityException(
-                $"Já existe uma música cadastrada com o mesmo Id, caminho ('{track.FilePath}') ou hash.", ex);
+                Loc.T("Err_TrackDuplicate", track.FilePath), ex);
         }
     }
 

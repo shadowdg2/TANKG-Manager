@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TANKGManager.Core.Models;
+using TANKGManager.Core.Localization;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -28,7 +29,7 @@ public sealed class TrackItemViewModel : ViewModelBase
     public string DurationDisplay { get; }
     public bool IsOffline { get; }
     public Track Track { get; }
-    public string StatusBadge => IsOffline ? "MÍDIA OFFLINE" : "Disponível";
+    public string StatusBadge => IsOffline ? Loc.T("Badge_Offline") : Loc.T("Badge_Available");
 
     /// <summary>Caminho local da capa do álbum (null = sem capa / ainda carregando).</summary>
     public string? AlbumArtPath
@@ -68,7 +69,7 @@ public sealed class AlbumGroupViewModel : ViewModelBase
     public string Artist { get; }
     public ObservableCollection<TrackItemViewModel> Tracks { get; }
 
-    public string TrackCountDisplay => Tracks.Count == 1 ? "1 música" : $"{Tracks.Count} músicas";
+    public string TrackCountDisplay => Tracks.Count == 1 ? Loc.T("Album_TrackCountOne") : Loc.T("Album_TrackCountMany", Tracks.Count);
 
     public string TotalDurationDisplay
     {
