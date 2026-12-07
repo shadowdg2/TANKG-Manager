@@ -57,7 +57,18 @@ public sealed class SyncMappingViewModel : ViewModelBase
     public AsyncRelayCommand AddInitialPresetCommand { get; }
     public AsyncRelayCommand DeleteEventCommand { get; }
 
-    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, IUserInteractionService interactionService, PlayerViewModel playerViewModel)
+    /// <summary>
+    /// Editor visual da linha do tempo. Opera sobre os mesmos <see cref="Events"/>,
+    /// o mesmo repositório e o mesmo <see cref="ISyncEngine"/> usados pelo Quick Mapping.
+    /// </summary>
+    public TimelineEditorViewModel Timeline { get; }
+
+    /// <summary>
+    /// Disparado sempre que o mapeamento da faixa atual termina de ser recarregado.
+    /// </summary>
+    public event EventHandler? MappingsReloaded;
+
+    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, IUserInteractionService interactionService, PlayerViewModel playerViewModel, IWaveformService? waveformService = null)
     {
         _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
         _syncEngine = syncEngine ?? throw new ArgumentNullException(nameof(syncEngine));
@@ -71,7 +82,15 @@ public sealed class SyncMappingViewModel : ViewModelBase
         CaptureQuickTimestampCommand = new AsyncRelayCommand(CaptureQuickTimestampAsync);
         AddInitialPresetCommand = new AsyncRelayCommand(AddInitialPresetAsync);
         DeleteEventCommand = new AsyncRelayCommand(p => DeleteEventAsync((MappingEvent?)p));
+
+        Timeline = new TimelineEditorViewModel(this, _mappingRepository, _interactionService, _playerViewModel, waveformService);
     }
+
+    /// <summary>
+    /// Recarrega os mapeamentos da faixa atual (repositório → SyncEngine → coleção Events).
+    /// Usado após qualquer alteração persistida (Quick Mapping ou Timeline Editor).
+    /// </summary>
+    public Task ReloadMappingsAsync() => LoadTrackMappingsAsync(CurrentTrack?.Id ?? Guid.Empty);
 
     public void UpdateSyncPosition()
     {
@@ -90,7 +109,11 @@ public sealed class SyncMappingViewModel : ViewModelBase
     private async Task LoadTrackMappingsAsync(Guid trackId)
     {
         Events.Clear();
-        if (trackId == Guid.Empty) return;
+        if (trackId == Guid.Empty)
+        {
+            MappingsReloaded?.Invoke(this, EventArgs.Empty);
+            return;
+        }
 
         await _syncEngine.LoadTrackMappingsAsync(trackId);
         var mappings = await _mappingRepository.GetByTrackIdAsync(trackId);
@@ -102,8 +125,17 @@ public sealed class SyncMappingViewModel : ViewModelBase
         // Avaliar posição atual imediatamente após recarregar mapeamentos
         // para que o preset recém-adicionado seja enviado se estiver na posição atual
         _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
-        
+
+        // O SyncEngine pode ter rebaixado Automatic → Rehearsal (ex.: preset de 00:00 removido/movido).
+        // Mantém o ComboBox de modo coerente com o estado real do motor.
+        if (_currentMode != _syncEngine.CurrentMode)
+        {
+            _currentMode = _syncEngine.CurrentMode;
+            OnPropertyChanged(nameof(CurrentMode));
+        }
+
         UpdateSnapshot();
+        MappingsReloaded?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateSnapshot()

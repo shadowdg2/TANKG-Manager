@@ -7,7 +7,8 @@ namespace TANKGManager.Core.Services;
 /// </summary>
 public interface IUserInteractionService
 {
-    string? PickAudioFileToImport();
+    /// <summary>Abre o seletor de arquivos permitindo escolher VÁRIAS músicas. Lista vazia = cancelado.</summary>
+    IReadOnlyList<string> PickAudioFilesToImport();
     string? PickAudioFileToRelink(string trackTitle);
     string? PromptForText(string title, string message, string initialValue = "");
     SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle);

@@ -14,6 +14,16 @@ public interface IAudioEngine : IDisposable
     Guid? CurrentTrackId { get; }
     string? SelectedDeviceId { get; }
 
+    /// <summary>
+    /// Modo bit-perfect (WASAPI exclusivo, como no foobar2000): o app usa a placa de som com
+    /// exclusividade e envia as amostras na taxa original do arquivo, sem o mixer do Windows.
+    /// A troca vale imediatamente (a reprodução continua de onde estava).
+    /// </summary>
+    bool ExclusiveMode { get; set; }
+
+    /// <summary>Descrição da saída atual, ex.: "Bit-perfect · 44,1 kHz · 16 bits". Nulo sem saída ativa.</summary>
+    string? OutputDescription { get; }
+
     event EventHandler? TrackEnded;
     event EventHandler<string>? PlaybackError;
 

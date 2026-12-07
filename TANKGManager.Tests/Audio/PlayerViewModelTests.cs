@@ -83,26 +83,43 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void Volume_SyncsToEngine()
+    public void Volume_SendsLogarithmicGainToEngine()
     {
-        // Arrange
-        float volume = 0.5f;
+        // A barra em 50% NÃO é metade da amplitude: é −25 dB (≈ 0,056 de ganho).
+        _sut.Volume = 0.5f;
 
-        // Act
-        _sut.Volume = volume;
+        _mockAudioEngine.VerifySet(e => e.Volume = It.Is<float>(g => Math.Abs(g - 0.0562f) < 0.001f), Times.Once);
+        Assert.Equal(0.5f, _sut.Volume);
+        Assert.Equal(50, _sut.VolumePercent);
+    }
 
-        // Assert
-        _mockAudioEngine.VerifySet(e => e.Volume = volume, Times.Once);
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(1f, 1f)]
+    public void Volume_ExtremesAreMuteAndFullVolume(float position, float expectedGain)
+    {
+        _sut.Volume = 0.3f; // garante que o valor seguinte seja uma mudança
+        _sut.Volume = position;
+        _mockAudioEngine.VerifySet(e => e.Volume = expectedGain, Times.AtLeastOnce);
     }
 
     [Fact]
-    public void BeginSeek_PausesAudio_WhenPlaying()
+    public void Volume_InitialPositionReflectsEngineGain()
+    {
+        var engine = new Mock<IAudioEngine>();
+        engine.SetupGet(e => e.Volume).Returns(1.0f);
+        Assert.Equal(1.0f, new PlayerViewModel(engine.Object).Volume);
+        Assert.Equal(100, new PlayerViewModel(engine.Object).VolumePercent);
+    }
+
+    [Fact]
+    public async Task BeginSeek_PausesAudio_WhenPlaying()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Playing);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
 
         // Act
         _sut.BeginSeek();
@@ -113,13 +130,13 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void BeginSeek_DoesNotPause_WhenNotPlaying()
+    public async Task BeginSeek_DoesNotPause_WhenNotPlaying()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Paused);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
 
         // Act
         _sut.BeginSeek();
@@ -130,13 +147,13 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void Scrub_UpdatesPosition_WithoutSeeking()
+    public async Task Scrub_UpdatesPosition_WithoutSeeking()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Playing);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
         _sut.BeginSeek();
 
         // Act
@@ -148,13 +165,13 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void CommitSeek_SeeksAndResumes_WhenWasPlaying()
+    public async Task CommitSeek_SeeksAndResumes_WhenWasPlaying()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Playing);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
         // Reset call counts after PlayTrackAsync
         _mockAudioEngine.Invocations.Clear();
         _sut.BeginSeek();
@@ -171,13 +188,13 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void CommitSeek_SeeksWithoutResume_WhenWasPaused()
+    public async Task CommitSeek_SeeksWithoutResume_WhenWasPaused()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Paused);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
         // Reset call counts after PlayTrackAsync
         _mockAudioEngine.Invocations.Clear();
         _sut.BeginSeek();
@@ -193,14 +210,14 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void UpdateProgress_DoesNotOverwrite_WhenSeeking()
+    public async Task UpdateProgress_DoesNotOverwrite_WhenSeeking()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Playing);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
         _mockAudioEngine.Setup(e => e.CurrentPositionMs).Returns(10000); // Engine está em 10s
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
         _sut.BeginSeek();
         _sut.Scrub(50000); // Usuário arrastou para 50s
 
@@ -212,13 +229,13 @@ public sealed class PlayerViewModelTests
     }
 
     [Fact]
-    public void CommitSeek_ClampsPosition_ToValidRange()
+    public async Task CommitSeek_ClampsPosition_ToValidRange()
     {
         // Arrange
         var track = new Track(Guid.NewGuid(), "p1", "h1", "T1", "A1", "Alb", 1, 100000, false, DateTimeOffset.UtcNow);
         _mockAudioEngine.Setup(e => e.State).Returns(PlaybackState.Playing);
         _mockAudioEngine.Setup(e => e.TotalDurationMs).Returns(100000);
-        _sut.PlayTrackAsync(track).Wait();
+        await _sut.PlayTrackAsync(track);
         _sut.BeginSeek();
 
         // Act: Tentar seek além da duração

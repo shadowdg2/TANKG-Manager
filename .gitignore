@@ -14,3 +14,6 @@ TestResults/
 *.db-wal
 *.tmp
 *.log
+
+## Pacotes de release gerados (anexados ao GitHub Release, não versionados)
+release/

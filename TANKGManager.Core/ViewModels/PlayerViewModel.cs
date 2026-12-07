@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Utils;
 
 namespace TANKGManager.Core.ViewModels;
 
@@ -26,6 +27,10 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private string _statusMessage = "Pronto para reprodução.";
     private bool _isSeeking;
     private bool _wasPlayingBeforeSeek;
+    private string? _currentAlbumArtPath;
+    private float _volumeLevel;
+    private string? _outputDescription;
+    private readonly IAlbumArtService? _albumArtService;
     private bool _disposed;
 
     public ObservableCollection<AudioOutputDevice> OutputDevices { get; } = [];
@@ -41,6 +46,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
                 OnPropertyChanged(nameof(Artist));
                 OnPropertyChanged(nameof(Album));
                 OnPropertyChanged(nameof(HasTrack));
+                _ = LoadAlbumArtAsync(value);
             }
         }
     }
@@ -49,6 +55,31 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     public string Artist => CurrentTrack?.Artist ?? "-";
     public string Album => CurrentTrack?.Album ?? "-";
     public bool HasTrack => CurrentTrack is not null;
+
+    /// <summary>Capa do álbum da faixa em reprodução (null = sem capa).</summary>
+    public string? CurrentAlbumArtPath
+    {
+        get => _currentAlbumArtPath;
+        private set => SetProperty(ref _currentAlbumArtPath, value);
+    }
+
+    private async Task LoadAlbumArtAsync(Track? track)
+    {
+        CurrentAlbumArtPath = null;
+        if (track is null || _albumArtService is null) return;
+
+        try
+        {
+            var path = await _albumArtService.GetAlbumArtPathAsync(track);
+            // Descarta o resultado se, enquanto buscava, outra faixa começou a tocar.
+            if (ReferenceEquals(CurrentTrack, track))
+                CurrentAlbumArtPath = path;
+        }
+        catch (Exception)
+        {
+            // Sem capa: o player mostra o espaço reservado.
+        }
+    }
 
     public bool IsPlaying
     {
@@ -92,18 +123,22 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _formattedTotalDuration, value);
     }
 
+    /// <summary>
+    /// Posição da barra de volume (0..1), em escala PERCEPTUAL. O ganho real enviado ao motor
+    /// de áudio passa pela curva logarítmica do <see cref="VolumeMath"/>.
+    /// </summary>
     public float Volume
     {
-        get => _audioEngine.Volume;
+        get => _volumeLevel;
         set
         {
-            var clamped = Math.Clamp(value, 0.0f, 1.0f);
-            if (Math.Abs(_audioEngine.Volume - clamped) > 0.001f)
-            {
-                _audioEngine.Volume = clamped;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(VolumePercent));
-            }
+            var clamped = float.IsNaN(value) ? 0f : Math.Clamp(value, 0.0f, 1.0f);
+            if (Math.Abs(_volumeLevel - clamped) <= 0.0005f) return;
+
+            _volumeLevel = clamped;
+            _audioEngine.Volume = VolumeMath.PositionToGain(clamped);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(VolumePercent));
         }
     }
 
@@ -139,9 +174,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     public RelayCommand CommitSeekCommand { get; }
     public RelayCommand RefreshOutputDevicesCommand { get; }
 
-    public PlayerViewModel(IAudioEngine audioEngine)
+    public PlayerViewModel(IAudioEngine audioEngine, IAlbumArtService? albumArtService = null)
     {
         _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
+        _albumArtService = albumArtService;
+        _volumeLevel = (float)VolumeMath.GainToPosition(_audioEngine.Volume);
 
         PlayPauseCommand = new AsyncRelayCommand(PlayPauseAsync);
         StopCommand = new RelayCommand(Stop);
@@ -341,8 +378,23 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// Método de polling invocado periodicamente pela interface gráfica.
     /// Apenas lê o Master Clock (IAudioEngine.CurrentPositionMs) sem introduzir deriva de relógio.
     /// </summary>
+    /// <summary>Descrição da saída de áudio (bit-perfect/compartilhado), atualizada pelo timer da UI.</summary>
+    public string? OutputDescription
+    {
+        get => _outputDescription;
+        private set
+        {
+            if (SetProperty(ref _outputDescription, value))
+                OnPropertyChanged(nameof(IsBitPerfect));
+        }
+    }
+
+    public bool IsBitPerfect => _outputDescription?.StartsWith("Bit-perfect", StringComparison.Ordinal) == true;
+
     public void UpdateProgress()
     {
+        OutputDescription = _audioEngine.OutputDescription;
+
         if (_isSeeking)
             return;
 

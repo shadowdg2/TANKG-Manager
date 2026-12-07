@@ -3,29 +3,36 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using TANKGManager.Core.Services;
+using TANKGManager.Core.Utils;
 using TANKGManager.Core.ViewModels;
 
 namespace TANKGManager.App.Services;
 
 /// <summary>
 /// Implementação WPF para diálogos de seleção de arquivo, entrada de texto e confirmações.
+/// Os diálogos se ajustam ao conteúdo (SizeToContent) e usam os estilos globais do app
+/// (campos pretos com texto branco e cor de destaque configurável).
 /// </summary>
 public sealed class WpfUserInteractionService : IUserInteractionService
 {
     private const string AudioFileFilter =
         "Arquivos de Áudio (*.mp3;*.wav;*.flac)|*.mp3;*.wav;*.flac|MP3 (*.mp3)|*.mp3|WAV (*.wav)|*.wav|FLAC (*.flac)|*.flac";
 
-    public string? PickAudioFileToImport()
+    private const double FieldHeight = 30;
+    private const double DialogFontSize = 13;
+
+    public IReadOnlyList<string> PickAudioFilesToImport()
     {
+        // Multiselect: Ctrl+clique / Shift+clique / Ctrl+A escolhem várias músicas de uma vez.
         var dialog = new OpenFileDialog
         {
-            Title = "Importar Música",
+            Title = "Importar Músicas (selecione uma ou várias)",
             Filter = AudioFileFilter,
-            Multiselect = false,
+            Multiselect = true,
             CheckFileExists = true
         };
 
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
+        return dialog.ShowDialog() == true ? dialog.FileNames : [];
     }
 
     public string? PickAudioFileToRelink(string trackTitle)
@@ -43,55 +50,26 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     public string? PromptForText(string title, string message, string initialValue = "")
     {
-        var dialog = CreateDarkDialog(title, 400, 185);
-
-        var root = new StackPanel { Margin = new Thickness(18) };
-        root.Children.Add(new TextBlock
-        {
-            Text = message,
-            Foreground = Brushes.White,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 10),
-            TextWrapping = TextWrapping.Wrap
-        });
+        var dialog = CreateDarkDialog(title, minWidth: 400);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(message));
 
         var textBox = new TextBox
         {
             Text = initialValue,
-            Padding = new Thickness(8, 6, 8, 6),
-            Background = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
-            Foreground = Brushes.White,
-            CaretBrush = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
-            FontSize = 13
+            Height = FieldHeight,
+            Padding = new Thickness(8, 0, 8, 0),
+            FontSize = DialogFontSize
         };
         textBox.SelectAll();
         root.Children.Add(textBox);
 
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 16, 0, 0)
-        };
-
         string? result = null;
-        var cancelBtn = CreateDialogButton("Cancelar", isPrimary: false);
-        cancelBtn.Click += (_, _) => dialog.Close();
-
-        var okBtn = CreateDialogButton("Confirmar", isPrimary: true);
-        okBtn.IsDefault = true;
-        okBtn.Margin = new Thickness(8, 0, 0, 0);
-        okBtn.Click += (_, _) =>
+        root.Children.Add(CreateButtonRow(dialog, "Confirmar", () =>
         {
             result = textBox.Text;
-            dialog.DialogResult = true;
-            dialog.Close();
-        };
-
-        buttons.Children.Add(cancelBtn);
-        buttons.Children.Add(okBtn);
-        root.Children.Add(buttons);
+            return true;
+        }));
 
         dialog.Content = root;
         dialog.Loaded += (_, _) => textBox.Focus();
@@ -100,52 +78,26 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     public SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle)
     {
-        var dialog = CreateDarkDialog("Adicionar à Setlist", 400, 220);
-
-        var root = new StackPanel { Margin = new Thickness(18) };
-        root.Children.Add(new TextBlock
-        {
-            Text = $"Escolha a Setlist para '{trackTitle}':",
-            Foreground = Brushes.White,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 10),
-            TextWrapping = TextWrapping.Wrap
-        });
+        var dialog = CreateDarkDialog("Adicionar à Setlist", minWidth: 400);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage($"Escolha a Setlist para '{trackTitle}':"));
 
         var combo = new ComboBox
         {
             ItemsSource = setlists,
             DisplayMemberPath = nameof(SetlistItemViewModel.Name),
             SelectedIndex = setlists.Count > 0 ? 0 : -1,
-            Padding = new Thickness(8, 6, 8, 6),
-            FontSize = 13
+            Height = FieldHeight,
+            FontSize = DialogFontSize
         };
         root.Children.Add(combo);
 
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 20, 0, 0)
-        };
-
         SetlistItemViewModel? chosen = null;
-        var cancelBtn = CreateDialogButton("Cancelar", isPrimary: false);
-        cancelBtn.Click += (_, _) => dialog.Close();
-
-        var okBtn = CreateDialogButton("Adicionar", isPrimary: true);
-        okBtn.IsDefault = true;
-        okBtn.Margin = new Thickness(8, 0, 0, 0);
-        okBtn.Click += (_, _) =>
+        root.Children.Add(CreateButtonRow(dialog, "Adicionar", () =>
         {
             chosen = combo.SelectedItem as SetlistItemViewModel;
-            dialog.DialogResult = true;
-            dialog.Close();
-        };
-
-        buttons.Children.Add(cancelBtn);
-        buttons.Children.Add(okBtn);
-        root.Children.Add(buttons);
+            return true;
+        }));
 
         dialog.Content = root;
         return dialog.ShowDialog() == true ? chosen : null;
@@ -184,142 +136,152 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     public (int Bank, int Position)? PromptForBankAndPosition(string title, string message, int initialBank = 1, int initialPosition = 1)
     {
-        var dialog = CreateDarkDialog(title, 380, 260);
+        var dialog = CreateDarkDialog(title, minWidth: 400);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(message));
 
-        var root = new StackPanel { Margin = new Thickness(18) };
-        root.Children.Add(new TextBlock
-        {
-            Text = message,
-            Foreground = Brushes.White,
-            FontSize = 13,
-            Margin = new Thickness(0, 0, 0, 16),
-            TextWrapping = TextWrapping.Wrap
-        });
+        // Grade de 2 colunas: rótulos com largura automática, campos alinhados.
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Banco
-        var bankPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-        bankPanel.Children.Add(new TextBlock
+        var bankCombo = new ComboBox
         {
-            Text = "Banco (1-9):",
-            Foreground = Brushes.White,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center,
-            Width = 100
-        });
-        var bankBox = new TextBox
-        {
-            Text = initialBank.ToString(),
-            Width = 60,
-            Height = 28,
-            Padding = new Thickness(6, 4, 6, 4),
-            Background = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
-            Foreground = Brushes.White,
-            CaretBrush = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
-            FontSize = 13,
-            VerticalContentAlignment = VerticalAlignment.Center
+            ItemsSource = Enumerable.Range(1, 9).ToList(),
+            SelectedItem = Math.Clamp(initialBank, 1, 9),
+            Width = 90,
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 10)
         };
-        bankPanel.Children.Add(bankBox);
-        root.Children.Add(bankPanel);
 
-        // Posição
-        var posPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-        posPanel.Children.Add(new TextBlock
+        var positions = Enumerable.Range(1, 4)
+            .Select(p => new PresetPositionOption(p, $"{(char)('A' + p - 1)}  ({p})"))
+            .ToList();
+        var positionCombo = new ComboBox
         {
-            Text = "Posição (1-4 / A-D):",
-            Foreground = Brushes.White,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center,
-            Width = 100
-        });
-        var posBox = new TextBox
-        {
-            Text = initialPosition.ToString(),
-            Width = 60,
-            Height = 28,
-            Padding = new Thickness(6, 4, 6, 4),
-            Background = new SolidColorBrush(Color.FromRgb(40, 40, 40)),
-            Foreground = Brushes.White,
-            CaretBrush = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70)),
-            FontSize = 13,
-            VerticalContentAlignment = VerticalAlignment.Center
+            ItemsSource = positions,
+            DisplayMemberPath = nameof(PresetPositionOption.Label),
+            SelectedValuePath = nameof(PresetPositionOption.Value),
+            SelectedValue = Math.Clamp(initialPosition, 1, 4),
+            Width = 90,
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            HorizontalAlignment = HorizontalAlignment.Left
         };
-        posPanel.Children.Add(posBox);
-        root.Children.Add(posPanel);
 
-        // Label dinâmico do PC calculado
+        AddLabeledField(grid, 0, "Banco (1-9):", bankCombo);
+        AddLabeledField(grid, 1, "Posição (A-D):", positionCombo);
+        root.Children.Add(grid);
+
+        // Resumo dinâmico: código curto + Program Change
         var pcLabel = new TextBlock
         {
-            Text = $"Program Change: {CalculateProgramNumber(initialBank, initialPosition)}",
-            Foreground = Brushes.LightGreen,
-            FontSize = 12,
+            FontSize = 12.5,
             FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 4, 0, 16)
+            Margin = new Thickness(0, 14, 0, 0)
         };
+        pcLabel.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         root.Children.Add(pcLabel);
 
-        // Atualizar label ao digitar
-        void UpdatePcLabel(object? sender, TextChangedEventArgs e)
-        {
-            if (int.TryParse(bankBox.Text, out var b) && int.TryParse(posBox.Text, out var p))
-            {
-                b = Math.Clamp(b, 1, 9);
-                p = Math.Clamp(p, 1, 4);
-                pcLabel.Text = $"Program Change: {CalculateProgramNumber(b, p)}";
-            }
-        }
-        bankBox.TextChanged += UpdatePcLabel;
-        posBox.TextChanged += UpdatePcLabel;
+        int SelectedBank() => bankCombo.SelectedItem is int b ? b : 1;
+        int SelectedPosition() => positionCombo.SelectedValue is int p ? p : 1;
+        void UpdateSummary() =>
+            pcLabel.Text = $"Preset {TimelineMath.FormatPresetCode(SelectedBank(), SelectedPosition())}  ·  Program Change {(SelectedBank() - 1) * 4 + (SelectedPosition() - 1)}";
 
+        bankCombo.SelectionChanged += (_, _) => UpdateSummary();
+        positionCombo.SelectionChanged += (_, _) => UpdateSummary();
+        UpdateSummary();
+
+        (int Bank, int Position)? result = null;
+        root.Children.Add(CreateButtonRow(dialog, "Confirmar", () =>
+        {
+            result = (SelectedBank(), SelectedPosition());
+            return true;
+        }));
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => bankCombo.Focus();
+        return dialog.ShowDialog() == true ? result : null;
+    }
+
+    #region Construção dos diálogos
+
+    private static void AddLabeledField(Grid grid, int row, string label, FrameworkElement field)
+    {
+        var text = new TextBlock
+        {
+            Text = label,
+            Foreground = Brushes.White,
+            FontSize = DialogFontSize,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 6, 16, 0)
+        };
+        Grid.SetRow(text, row);
+        Grid.SetColumn(text, 0);
+        Grid.SetRow(field, row);
+        Grid.SetColumn(field, 1);
+        grid.Children.Add(text);
+        grid.Children.Add(field);
+    }
+
+    private static StackPanel CreateRoot() => new() { Margin = new Thickness(20, 18, 20, 18) };
+
+    private static TextBlock CreateMessage(string message) => new()
+    {
+        Text = message,
+        Foreground = Brushes.White,
+        FontSize = DialogFontSize,
+        Margin = new Thickness(0, 0, 0, 14),
+        TextWrapping = TextWrapping.Wrap,
+        MaxWidth = 460
+    };
+
+    /// <summary>
+    /// Linha de botões Cancelar / Confirmar. <paramref name="onConfirm"/> devolve true para fechar.
+    /// </summary>
+    private static StackPanel CreateButtonRow(Window dialog, string confirmText, Func<bool> onConfirm)
+    {
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 8, 0, 0)
+            Margin = new Thickness(0, 20, 0, 0)
         };
 
-        (int Bank, int Position)? result = null;
         var cancelBtn = CreateDialogButton("Cancelar", isPrimary: false);
+        cancelBtn.IsCancel = true;
         cancelBtn.Click += (_, _) => dialog.Close();
 
-        var okBtn = CreateDialogButton("Confirmar", isPrimary: true);
+        var okBtn = CreateDialogButton(confirmText, isPrimary: true);
         okBtn.IsDefault = true;
         okBtn.Margin = new Thickness(8, 0, 0, 0);
         okBtn.Click += (_, _) =>
         {
-            if (int.TryParse(bankBox.Text, out var b) && int.TryParse(posBox.Text, out var p))
-            {
-                b = Math.Clamp(b, 1, 9);
-                p = Math.Clamp(p, 1, 4);
-                result = (b, p);
-                dialog.DialogResult = true;
-                dialog.Close();
-            }
+            if (!onConfirm()) return;
+            dialog.DialogResult = true;
+            dialog.Close();
         };
 
         buttons.Children.Add(cancelBtn);
         buttons.Children.Add(okBtn);
-        root.Children.Add(buttons);
-
-        dialog.Content = root;
-        dialog.Loaded += (_, _) => bankBox.Focus();
-        return dialog.ShowDialog() == true ? result : null;
+        return buttons;
     }
 
-    private static int CalculateProgramNumber(int bank, int position)
-        => (bank - 1) * 4 + (position - 1);
-
-    private static Window CreateDarkDialog(string title, double width, double height)
+    private static Window CreateDarkDialog(string title, double minWidth)
     {
         return new Window
         {
             Title = title,
-            Width = width,
-            Height = height,
+            MinWidth = minWidth,
+            SizeToContent = SizeToContent.WidthAndHeight,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = Application.Current.MainWindow,
             ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
             Background = new SolidColorBrush(Color.FromRgb(24, 24, 24)),
             Foreground = Brushes.White
         };
@@ -327,16 +289,17 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     private static Button CreateDialogButton(string text, bool isPrimary)
     {
-        return new Button
+        var button = new Button
         {
             Content = text,
-            Padding = new Thickness(14, 7, 14, 7),
-            Background = isPrimary
-                ? new SolidColorBrush(Color.FromRgb(29, 185, 84))
-                : new SolidColorBrush(Color.FromRgb(50, 50, 50)),
-            Foreground = Brushes.White,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand
+            MinWidth = 96,
+            Height = 32,
+            Padding = new Thickness(14, 0, 14, 0),
+            FontSize = DialogFontSize
         };
+        button.SetResourceReference(FrameworkElement.StyleProperty, isPrimary ? "PrimaryButtonStyle" : "ActionButtonStyle");
+        return button;
     }
+
+    #endregion
 }

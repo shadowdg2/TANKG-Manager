@@ -94,6 +94,55 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         StatusMessage = "Dispositivos atualizados.";
     }
 
+    /// <summary>Disparado após uma conexão bem-sucedida (o app memoriza o nome para a próxima abertura).</summary>
+    public event EventHandler<string>? DeviceConnected;
+
+    /// <summary>
+    /// Conexão automática ao abrir o app: lista as interfaces e conecta na escolhida por
+    /// <see cref="ChooseAutoConnectDevice"/>. Devolve true se conectou.
+    /// </summary>
+    public bool AutoConnect(string? preferredDeviceName)
+    {
+        if (IsConnected) return true;
+
+        RefreshDevices();
+        var device = ChooseAutoConnectDevice(OutputDevices.ToList(), preferredDeviceName);
+        if (device is null)
+        {
+            StatusMessage = "Nenhuma interface MIDI encontrada. Conecte a TANK-G e clique em ↻.";
+            return false;
+        }
+
+        SelectedDevice = device;
+        Connect();
+        return IsConnected;
+    }
+
+    /// <summary>
+    /// Regra de escolha da conexão automática:
+    /// 1) a última interface usada (pelo nome); 2) uma com "TANK" ou "Valeton" no nome;
+    /// 3) a primeira interface real. O sintetizador de software do Windows
+    /// ("Microsoft GS Wavetable Synth") nunca é escolhido automaticamente.
+    /// </summary>
+    public static MidiOutputDevice? ChooseAutoConnectDevice(IReadOnlyList<MidiOutputDevice> devices, string? preferredDeviceName)
+    {
+        ArgumentNullException.ThrowIfNull(devices);
+
+        var real = devices
+            .Where(d => !d.Name.Contains("Microsoft GS Wavetable", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (!string.IsNullOrWhiteSpace(preferredDeviceName))
+        {
+            var remembered = real.FirstOrDefault(d => string.Equals(d.Name, preferredDeviceName, StringComparison.OrdinalIgnoreCase));
+            if (remembered is not null) return remembered;
+        }
+
+        return real.FirstOrDefault(d => d.Name.Contains("TANK", StringComparison.OrdinalIgnoreCase)
+                                     || d.Name.Contains("Valeton", StringComparison.OrdinalIgnoreCase))
+            ?? real.FirstOrDefault();
+    }
+
     private void Connect()
     {
         if (SelectedDevice is null) return;
@@ -102,6 +151,7 @@ public sealed class MidiViewModel : ViewModelBase, IDisposable
         // Atualiza o status de execução dos comandos após a conexão
         // O event handler OnMidiError/IsConnected change irá atualizar o estado
         StatusMessage = IsConnected ? $"Conectado a {SelectedDevice.Name}" : "Falha ao conectar.";
+        if (IsConnected) DeviceConnected?.Invoke(this, SelectedDevice.Name);
         OnPropertyChanged(nameof(IsConnected));
         ConnectCommand.RaiseCanExecuteChanged();
         DisconnectCommand.RaiseCanExecuteChanged();

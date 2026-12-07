@@ -10,7 +10,7 @@ using CorePlaybackState = TANKGManager.Core.Models.PlaybackState;
 namespace TANKGManager.Infrastructure.Audio;
 
 /// <summary>
-/// Motor de reprodução de áudio baseado em NAudio com WASAPI Shared Mode.
+/// Motor de reprodução de áudio baseado em NAudio com WASAPI (compartilhado ou exclusivo/bit-perfect).
 /// Atua como Master Clock expondo a posição real do stream de áudio em milissegundos.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -25,10 +25,40 @@ public sealed class NAudioEngine : IAudioEngine
     private float _volume = 1.0f;
     private bool _suppressPlaybackStopped;
     private bool _disposed;
+    private bool _exclusiveMode;
+    private int _sourceBitsPerSample;
+    private string? _outputDescription;
 
     public CorePlaybackState State { get; private set; } = CorePlaybackState.Stopped;
     public Guid? CurrentTrackId { get; private set; }
     public string? SelectedDeviceId { get; private set; }
+
+    public string? OutputDescription
+    {
+        get { lock (_syncLock) return _outputDescription; }
+    }
+
+    public bool ExclusiveMode
+    {
+        get => _exclusiveMode;
+        set
+        {
+            bool wasPlaying;
+            lock (_syncLock)
+            {
+                if (_exclusiveMode == value) return;
+                _exclusiveMode = value;
+                if (_audioFileReader is null) return;
+
+                // Recria a saída no novo modo, mantendo a posição.
+                wasPlaying = State == CorePlaybackState.Playing;
+                ReleaseOutputLocked();
+                State = CorePlaybackState.Paused;
+            }
+
+            if (wasPlaying) Play();
+        }
+    }
 
     public long CurrentPositionMs
     {
@@ -162,6 +192,7 @@ public sealed class NAudioEngine : IAudioEngine
                     Volume = _volume
                 };
                 _audioFileReader = reader;
+                _sourceBitsPerSample = AudioFormatProbe.GetSourceBitsPerSample(track.FilePath);
                 CurrentTrackId = track.Id;
                 State = CorePlaybackState.Stopped;
             }
@@ -276,10 +307,56 @@ public sealed class NAudioEngine : IAudioEngine
 
         device ??= enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
 
-        var wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: false, latency: WasapiLatencyMs);
+        WasapiOut? wasapiOut = null;
+        string description;
+
+        if (_exclusiveMode)
+        {
+            // Bit-perfect: formato exato do arquivo (mesma taxa e canais), sem o mixer do Windows.
+            var plan = ExclusiveFormatPlanner.Choose(_audioFileReader, _sourceBitsPerSample,
+                format => device.AudioClient.IsFormatSupported(AudioClientShareMode.Exclusive, format));
+
+            if (plan is not null)
+            {
+                try
+                {
+                    wasapiOut = new WasapiOut(device, AudioClientShareMode.Exclusive, useEventSync: true, latency: WasapiLatencyMs);
+                    wasapiOut.Init(plan.Provider);
+                    description = plan.Description;
+                }
+                catch (Exception ex)
+                {
+                    wasapiOut?.Dispose();
+                    wasapiOut = null;
+                    description = $"Compartilhado (exclusivo indisponível: {ex.Message})";
+                }
+            }
+            else
+            {
+                description = "Compartilhado (o dispositivo não aceita este formato em modo exclusivo)";
+            }
+
+            if (wasapiOut is null)
+            {
+                // Dispositivo ocupado por outro app em modo exclusivo, ou formato não suportado:
+                // toca mesmo assim no modo compartilhado e avisa na interface.
+                device = enumerator.GetDevice(device.ID);
+            }
+        }
+        else
+        {
+            description = "Compartilhado (mixer do Windows)";
+        }
+
+        if (wasapiOut is null)
+        {
+            wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: false, latency: WasapiLatencyMs);
+            wasapiOut.Init(_audioFileReader);
+        }
+
         wasapiOut.PlaybackStopped += OnWasapiPlaybackStopped;
-        wasapiOut.Init(_audioFileReader);
         _wasapiOut = wasapiOut;
+        _outputDescription = description;
     }
 
     private void OnWasapiPlaybackStopped(object? sender, StoppedEventArgs e)
@@ -334,6 +411,7 @@ public sealed class NAudioEngine : IAudioEngine
         finally
         {
             _wasapiOut = null;
+            _outputDescription = null;
             _suppressPlaybackStopped = false;
         }
     }

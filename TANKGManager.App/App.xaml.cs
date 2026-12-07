@@ -19,6 +19,7 @@ public partial class App : Application
     private PlayerViewModel? _playerViewModel;
     private IMidiService? _midiService;
     private MidiViewModel? _midiViewModel;
+    private Core.Repositories.IAppSettingsRepository? _settingsRepository;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -28,6 +29,11 @@ public partial class App : Application
         {
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var databasePath = Path.Combine(localAppData, "TANKGManager", "library.db");
+
+            // Preferências do usuário (cor de destaque): carregadas ANTES de abrir a janela,
+            // para o app já nascer com a cor escolhida.
+            var settingsRepository = new JsonAppSettingsRepository(Path.Combine(localAppData, "TANKGManager", "settings.json"));
+            var savedSettings = await settingsRepository.LoadAsync();
 
             var connectionFactory = SqliteConnectionFactory.FromFilePath(databasePath);
             var initializer = new DatabaseInitializer(connectionFactory);
@@ -42,13 +48,29 @@ public partial class App : Application
             var interactionService = new WpfUserInteractionService();
 
             _audioEngine = new NAudioEngine();
-            _playerViewModel = new PlayerViewModel(_audioEngine);
+            var albumArtService = new TagLibAlbumArtService(Path.Combine(localAppData, "TANKGManager", "covers"));
+            _playerViewModel = new PlayerViewModel(_audioEngine, albumArtService)
+            {
+                Volume = (float)savedSettings.Volume // volume da última sessão
+            };
+
+            // Cor de destaque e modo bit-perfect salvos (aplicados antes de abrir a janela)
+            var settingsViewModel = new SettingsViewModel(settingsRepository, new WpfThemeService(), _audioEngine);
+            await settingsViewModel.InitializeAsync();
+            _settingsRepository = settingsRepository;
             _midiService = new NAudioMidiService();
             _midiViewModel = new MidiViewModel(_midiService);
+            // Memoriza a interface MIDI a cada conexão bem-sucedida (manual ou automática).
+            _midiViewModel.DeviceConnected += async (_, name) =>
+            {
+                try { await settingsRepository.UpdateAsync(s => s with { MidiDeviceName = name }); }
+                catch (Exception) { /* preferência não crítica */ }
+            };
 
             var mappingRepository = new SqliteMappingRepository(connectionFactory);
             var syncEngine = new SyncEngine(_midiService, mappingRepository);
-            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel);
+            var waveformService = new NAudioWaveformService();
+            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel, waveformService);
 
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,
@@ -56,16 +78,21 @@ public partial class App : Application
                 importService,
                 integrityService,
                 interactionService,
-                _playerViewModel);
+                _playerViewModel,
+                albumArtService);
 
             var mainWindow = new MainWindow
             {
                 DataContext = libraryViewModel,
                 MidiViewModel = _midiViewModel, // Injeção extra para a UI
-                SyncMappingViewModel = syncMappingViewModel
+                SyncMappingViewModel = syncMappingViewModel,
+                SettingsViewModel = settingsViewModel
             };
             MainWindow = mainWindow;
             mainWindow.Show();
+
+            // Conecta a USB-MIDI automaticamente (a última usada ou a TANK-G).
+            _midiViewModel.AutoConnect(savedSettings.MidiDeviceName);
 
             await libraryViewModel.VerifyIntegrityAsync();
         }
@@ -82,6 +109,21 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // Guarda o volume para a próxima sessão. Task.Run evita travar a thread da UI
+        // (o await interno tentaria voltar para ela enquanto ela espera aqui).
+        if (_settingsRepository is not null && _playerViewModel is not null)
+        {
+            var volume = (double)_playerViewModel.Volume;
+            try
+            {
+                Task.Run(() => _settingsRepository.UpdateAsync(s => s with { Volume = volume })).Wait(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception)
+            {
+                // Falha ao salvar o volume não deve impedir o fechamento.
+            }
+        }
+
         _playerViewModel?.Dispose();
         _audioEngine?.Dispose();
         _midiViewModel?.Dispose();

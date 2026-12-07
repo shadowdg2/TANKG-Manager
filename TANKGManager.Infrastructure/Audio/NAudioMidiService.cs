@@ -1,9 +1,11 @@
+using System.Runtime.Versioning;
 using NAudio.Midi;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 
 namespace TANKGManager.Infrastructure.Audio;
 
+[SupportedOSPlatform("windows")]
 public sealed class NAudioMidiService : IMidiService
 {
     private readonly object _syncLock = new();
@@ -80,9 +82,7 @@ public sealed class NAudioMidiService : IMidiService
             if (_midiOut is null) return;
             try
             {
-                // NAudio MidiOut.Send(MidiMessage)
-                var msg = MidiMessage.ChangePatch(command.ProgramNumber, command.Channel);
-                _midiOut.Send(msg.RawData);
+                _midiOut.Send(MidiMessageBuilder.ProgramChange(command.Channel, command.ProgramNumber));
             }
             catch (Exception ex)
             {

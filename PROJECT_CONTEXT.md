@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Etapa 4 concluída (4A e 4B - Persistência, SyncEngine e Quick Mapping UI).  
+> **Status do Projeto:** Subetapa 5A concluída (Timeline Editor Visual) — aguardando validação prática. Etapa 4 concluída (4A e 4B + correções críticas).  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-06
 
@@ -222,7 +222,128 @@ As seguintes validações só podem ser confirmadas com o hardware real conectad
 
 ---
 
-## 8. Sequência de Desenvolvimento por Etapas
+## 8. Subetapa 5A — Timeline Editor Visual (2026-12-06)
+
+Opera sobre o **mesmo** modelo (`MappingEvent`), repositório (`IMappingRepository`) e motor (`ISyncEngine`) do Quick Mapping. Nenhum pacote NuGet novo.
+
+### 8.1 Core
+- **`Utils/TimelineMath`** (estático, sem WPF): `PixelsToMs` / `MsToPixels` com *clamping* `[0, TotalDurationMs]` e proteção para largura/duração `<= 0` ou `NaN`; `ClampTimestamp`; `GetTickIntervalMs` (densidade da régua); `FormatTimestamp` (`mm:ss.fff`); `TryParseTimestamp` (aceita `mm:ss`, `mm:ss.f[ff]` ou ms inteiros); `FormatPresetCode` (`1A`…`9D`); `FormatRulerLabel`.
+- **`ViewModels/TimelineEditorViewModel`** (exposto como `SyncMappingViewModel.Timeline`):
+  - `SelectEvent`, `AddEventAtTimestampAsync`, `MoveEventTimestampAsync`, `UpdateEventPresetAsync`, `ApplySelectedEditsAsync`, `DeleteSelectedEventAsync`; arrasto com `PreviewMove` / `CancelPreview` / `CommitMoveAsync` (persiste só ao soltar).
+  - Toda alteração: grava no repositório → `SyncMappingViewModel.ReloadMappingsAsync()` → `ISyncEngine.LoadTrackMappingsAsync` (reordenado) → reavaliação da posição atual.
+  - Regras: espaçamento mínimo de 50 ms entre eventos (mesmo critério do Quick Mapping); novo marcador herda o preset do evento anterior (fallback `1A`); **proteção do preset de 00:00** — mover/excluir o único evento em 00:00 com modo `Automatic` ativo pede confirmação; confirmado, o motor rebaixa para `Rehearsal` e a UI acompanha.
+  - Erros de persistência são capturados e exibidos em `StatusMessage`.
+- **`ViewModels/TimelineMarkerViewModel`**: wrapper visual (`DisplayTimestampMs`, `IsSelected`, `IsActive`, `PresetCode`).
+- **`SyncMappingViewModel`**: `ReloadMappingsAsync()`, evento `MappingsReloaded` e sincronização de `CurrentMode` quando o motor rebaixa o modo.
+- **`SyncEngine.LoadTrackMappingsAsync`**: ordena por `TimestampMs` e, ao recarregar a **mesma** faixa, preserva `LastSentProgramNumber` (editar um marcador durante a reprodução não reenvia o preset que a TANK-G já está usando). Trocar de faixa continua reiniciando a deduplicação.
+
+### 8.2 App
+- **`Controls/TimelineEditorControl`**: régua de tempo, trilha com marcadores (`1A`, `4B`…; verde = evento ativo, contorno branco = selecionado), playhead acompanhando `CurrentPositionMs`, painel de edição (Banco, Posição A–D, tempo exato, Aplicar/Excluir). Mouse: clique em área vazia adiciona; clique em marcador seleciona; arrasto (limiar de 3 px) move com pré-visualização e salva ao soltar; `Delete` exclui; `Esc` cancela arrasto/limpa seleção.
+- **`TimelineXConverter`** (MultiBinding → `TimelineMath.MsToPixels`).
+- **`MainWindow`**: nova linha entre biblioteca e player; placeholders vazios duplicados removidos.
+
+### 8.3 Limpeza de avisos pré-existentes
+- `NAudioMidiService` marcado `[SupportedOSPlatform("windows")]` (CA1416).
+- `MidiMessage` (obsoleto, CS0618) substituído por `MidiMessageBuilder.ProgramChange` (`PatchChangeEvent`), com teste garantindo bytes idênticos aos validados no hardware.
+- Testes de `PlayerViewModel` convertidos para `async` (xUnit1031).
+
+### 8.4 Testes
+- `TimelineMathTests`, `TimelineEditorViewModelTests` (SyncEngine real + repositório em memória), novos casos em `SyncEngineTests` e `MidiMessageBuilderTests`. Total: 155 testes aprovados; build completo com 0 avisos / 0 erros.
+
+### 8.5 Correções após a primeira validação prática
+- **Preset de 00:00 não era enviado ao tocar do início.** Causa: `SyncEngine.UpdatePosition` só enviava MIDI quando o *evento ativo mudava*. Se o modo Automático fosse ligado com a música parada em 0 ms, `SetMode` já marcava o evento de 00:00 como ativo sem enviar; ao dar Play, o evento "não mudava" e nada saía. Correção: em Automático, `UpdatePosition` envia sempre que o preset devido difere de `LastSentProgramNumber` (a deduplicação continua por número de PC), e `SetMode(Automatic)` envia imediatamente o preset da posição atual mesmo parado (a pedaleira já fica pronta antes da primeira nota). Testes: `InitialPreset_IsSent_WhenAutomaticEnabledBeforePressingPlay` e `InitialPreset_IsSent_AfterStopAndPlayFromStart`.
+- **Campos de entrada no tema escuro:** estilos globais em `App.xaml` com templates próprios para `ComboBox`, `ComboBoxItem` e `TextBox` (fundo preto, texto branco, borda verde no foco), válidos para o estado fechado, a lista aberta e o estado desabilitado.
+- **Recolher/expandir a timeline:** `TimelineEditorViewModel.IsExpanded` + `ToggleExpandedCommand`; cabeçalho sempre visível com o botão "▾/▸ Linha do tempo" e um resumo da quantidade de marcadores. Recolher é apenas visual (não afeta eventos nem a sincronização). O estado não é lembrado entre execuções (fica para a subetapa de persistência de configurações).
+
+### 8.6 Segunda rodada de ajustes (waveform, ajuste fino e layout)
+- **Sliders não enchiam até o fim** (progresso e volume): no template `SpotifySliderStyle` a bolinha (`Thumb`) oculta continuava ocupando 12 px de layout, e o `Track` reservava esse espaço. Correção: `Thumb` com `Margin="-6,0"` (largura de layout zero), desenhado centrado na ponta do preenchimento.
+- **Barra de sincronização** saiu da coluna estreita da lateral (que quebrava em duas linhas) e passou a dividir a faixa inferior com o painel MIDI, com rótulo, alturas e espaçamentos iguais.
+- **Painel de edição da timeline** ampliado (360 px; campo de tempo com 92 px) e janela padrão aumentada para 1300×880.
+- **Ajuste fino:** `TimelineEditorViewModel.NudgeSelectedEventAsync(deltaMs)` + `NudgeCommand` (botões −1s/−100/−10/+10/+100/+1s, em ms). Reaproveita `MoveEventTimestampAsync`, então respeita limites, colisão (50 ms) e a proteção do preset de 00:00, e persiste a cada clique. Teclado: ←/→ = 10 ms, Shift = 100 ms, Ctrl = 1 s.
+- **Waveform:**
+  - Core: `IWaveformService`, `WaveformData`, `WaveformMath` (`Normalize`, `ResampleToColumns`).
+  - Infrastructure: `NAudioWaveformService` (mesmo `AudioFileReader` do player → duração idêntica ao Master Clock; decodificação em segundo plano; 4000 picos; cache em memória por `FileHash`; arquivo offline/corrompido → sem waveform, timeline continua funcional) e `WaveformPeakCalculator` (pico por balde, canais combinados).
+  - ViewModel: `WaveformPeaks` / `IsWaveformLoading`, carregados ao trocar de faixa; carga anterior cancelada para não exibir o waveform de outra música.
+  - App: `WaveformView` (desenho espelhado via `StreamGeometry`).
+- **Marcador em 00:00 cortado:** a área útil da timeline ganhou margem interna de 15 px (`TimelineArea`), mantendo régua, waveform, marcadores, playhead e mouse no mesmo referencial.
+- Total: 185 testes aprovados; build completo com 0 avisos / 0 erros.
+
+### 8.7 Terceira rodada: capas, Álbuns e cor de destaque
+- **Diálogo "Escolher Preset" cortado:** os diálogos de `WpfUserInteractionService` usam `SizeToContent.WidthAndHeight`. Banco e Posição viraram ComboBoxes (1–9 / A–D); antes, digitar letras na posição era ignorado. O resumo "Preset 1A · Program Change 0" é exibido na cor de destaque.
+- **Capas de álbum** (sempre quadradas, **sem cantos arredondados**):
+  - Core: `IAlbumArtService`.
+  - Infrastructure: `TagLibAlbumArtService` extrai a imagem embutida nos metadados (FrontCover; senão, a primeira imagem) para um cache em disco `%LocalAppData%\TANKGManager\covers`, com chave pelo `FileHash`. A gravação é atômica, há um cache em memória e uma extração por arquivo de cada vez. Arquivo offline, corrompido ou sem capa → sem capa.
+  - App: controle `AlbumCoverView`, com espaço reservado "♪" e imagem decodificada no tamanho exibido.
+  - Exibida na lista de faixas, na visão Artistas e no player (`PlayerViewModel.CurrentAlbumArtPath`). A `LibraryViewModel` carrega as capas em segundo plano, uma vez por faixa.
+- **Artistas e Álbuns separados:** `LibraryNavigationMode.Albums` e `LibraryOrganizer.GroupByAlbum`.
+  - Álbuns: grade de capas grandes com título e artista. O clique abre a página do álbum (capa 200 px, título, artista · nº de músicas · duração, "▶ Tocar álbum" e faixas), com "← Álbuns" para voltar.
+  - `GetPlaybackContext` monta a fila coerente com a tela: o álbum aberto, o álbum da faixa (Artistas) ou a lista exibida.
+- **Cor de destaque configurável** (botão "⚙ Configurações" na lateral):
+  - Core:
+    - `ColorMath`: HSV↔RGB, hex, contraste WCAG para o texto, ponto↔matiz/saturação da roda, `Mix`/`Muted`.
+    - `SettingsViewModel`: pré-visualização ao vivo; Salvar grava; Cancelar ou o "X" voltam à cor salva.
+    - `AppSettings`, `IAppSettingsRepository`, `IThemeService`.
+  - Infrastructure: `JsonAppSettingsRepository`, que grava `%LocalAppData%\TANKGManager\settings.json` de forma atômica; um arquivo inválido volta ao padrão.
+  - App:
+    - `ColorWheel`: roda desenhada pixel a pixel, em que o ângulo é a matiz e a distância do centro é a saturação.
+    - `SettingsWindow`: brilho, código hex, sugestões e pré-visualização.
+    - `WpfThemeService`: troca `AccentBrush`, `AccentHoverBrush`, `AccentForegroundBrush` (preto ou branco, o de maior contraste), `AccentMutedBrush` (waveform) e `InputFocusBorderBrush`.
+    - Todo verde fixo virou `{DynamicResource ...}`.
+  - Escopo deliberadamente mínimo de "persistência de configurações": apenas a cor de destaque.
+- **Barra de progresso sem música** (Maximum = 0) aparecia cheia, efeito colateral do ajuste 8.6. Agora o preenchimento fica oculto nesse caso.
+
+### 8.8 Quarta rodada: importação múltipla e volume logarítmico
+- **Importar várias músicas de uma vez:**
+  - `IUserInteractionService.PickAudioFilesToImport()`, com `OpenFileDialog.Multiselect`.
+  - Uma música mantém o fluxo e os avisos de antes.
+  - Várias passam por `LibraryViewModel.ImportTracksFromPathsAsync`:
+    - Cada arquivo é independente, então um erro não interrompe o lote.
+    - O progresso aparece na barra de status ("Importando 3 de 10…").
+    - A biblioteca é recarregada uma única vez no final.
+    - Um único resumo (`ImportBatchResult`) lista as duplicadas e os erros, e só aparece se houve problema.
+- **Volume logarítmico** (`Core/Utils/VolumeMath`):
+  - A posição da barra vira decibéis de forma linear, de −50 dB a 0 dB, e depois ganho = 10^(dB/20). Cada 20% da barra equivale a 10 dB, cerca de "metade/dobro" do volume percebido.
+  - Abaixo de 5% há uma rampa linear até o mudo.
+  - `PlayerViewModel.Volume` passou a representar a posição perceptual da barra. O motor recebe o ganho convertido (`PositionToGain`), e a posição inicial vem de `GainToPosition(engine.Volume)`.
+- Total: 275 testes aprovados; build completo com 0 avisos / 0 erros.
+
+### 8.9 Quinta rodada: ordem personalizada da Setlist por arrastar e soltar
+- Dentro de uma Setlist, as faixas podem ser arrastadas para a nova posição; uma linha na cor de destaque mostra onde a música será solta. Os botões ↑/↓ continuam funcionando.
+- Core: `ListReorderMath` (`GetInsertionIndex` pelo meio de cada linha; `InsertionToTargetIndex` compensa a remoção da posição antiga) e `LibraryViewModel.MoveTrackInSetlistToIndexAsync` (usado também por ↑/↓), que grava a ordem via `ISetlistRepository.ReorderTracksAsync`. Só atua na visão Setlist.
+- App: o code-behind da `MainWindow` apenas lê o mouse (`DoDragDrop`, `DragOver`, `Drop`). Cliques em botões da linha não iniciam arrasto.
+- Correção encontrada pelos testes: ao criar uma Setlist, ela ficava destacada na lateral, mas a tela não mudava, e clicar nela não fazia nada. Agora a Setlist nova abre imediatamente.
+- Total: 288 testes aprovados; build completo com 0 avisos / 0 erros.
+
+### 8.10 Ajustes finais da 1.0: MIDI automático, volume lembrado e bit-perfect
+- **USB-MIDI conectada ao abrir:** `MidiViewModel.AutoConnect` + regra `ChooseAutoConnectDevice`. A ordem de escolha é: (1) a última interface usada, pelo nome salvo; (2) uma com "TANK" ou "Valeton" no nome; (3) a primeira interface real. O sintetizador "Microsoft GS Wavetable Synth" nunca é escolhido. Toda conexão bem-sucedida (`DeviceConnected`) grava o nome. Sem interface, o status orienta a conectar e clicar em ↻.
+- **Volume entre sessões:** a posição da barra (escala perceptual) é salva ao fechar o app (`OnExit`, via `Task.Run` para não travar a UI) e restaurada ao abrir. Se o app for encerrado à força, mantém o último valor salvo.
+- **`settings.json` ampliado:** `AppSettings(AccentColorHex, Volume, MidiDeviceName, ExclusiveMode)`.
+  - `IAppSettingsRepository.UpdateAsync` lê, altera e grava sob um semáforo. Cada parte do app muda só o seu campo, sem apagar os outros.
+  - Arquivos antigos (só com a cor) continuam válidos. Cada campo é validado separadamente.
+- **Reprodução bit-perfect (WASAPI exclusivo, método do foobar2000):**
+  - Opção em ⚙ Configurações (aplicada ao Salvar) e indicador no player ("Bit-perfect · 44,1 kHz · 16 bits" ou "Compartilhado …").
+  - `NAudioEngine.ExclusiveMode` recria a saída mantendo a posição. O Master Clock continua sendo o `AudioFileReader`.
+  - `ExclusiveFormatPlanner` usa a mesma taxa e os mesmos canais do arquivo e uma profundidade ≥ à original (lida pelo TagLib, em `AudioFormatProbe`).
+    - Testa os formatos PCM simples, depois `WAVE_FORMAT_EXTENSIBLE` e, por último, float de 32 bits.
+    - Só usa um formato que o dispositivo confirme aceitar exatamente; assim, nunca há reamostrador escondido.
+    - Se nenhum formato servir, ou se a placa estiver ocupada, toca no modo compartilhado e avisa.
+  - `ExactPcmProvider` converte float → inteiro multiplicando por 2^(bits−1) e arredondando, o inverso exato do decodificador. Os conversores prontos do NAudio usam 32767 e truncam, o que alteraria os bits; um teste detectou isso.
+  - É bit-perfect com o volume em 100%. Abaixo disso, o ganho digital altera as amostras, como no foobar2000.
+  - Verificado no hardware do usuário: arquivo de 44,1 kHz / 16 bits tocando em modo exclusivo.
+- Total: 308 testes aprovados; build completo com 0 avisos / 0 erros.
+
+### 8.11 Preparação da versão 1.0 (validado pelo usuário)
+- **Remover música:** botão ✕ em cada linha e menu de contexto (Tocar / Adicionar à Setlist / Relocalizar / Remover). "Relocalizar" só aparece com a faixa offline. As colunas do `TrackRowTemplate` foram corrigidas (32, 36, 2*, 1.3*, 65, Auto) para os botões não serem cortados, e as listas não têm mais rolagem horizontal.
+- **Instalador local:** `Instalar TANK-G.cmd` / `Instalar-TANKG.ps1` publicam em Release em `%LocalAppData%\Programs\TANK-G Manager` e criam atalhos na Área de Trabalho e no Menu Iniciar. Os dados do usuário continuam em `%LocalAppData%\TANKGManager`.
+- **Identidade visual:** `Resources/logo.png` e `app.ico`, usados no ícone do executável, da janela e no cabeçalho da barra lateral. Os ícones de mídia ficam em `Resources/MediaIcons.xaml` (geometrias com recorte via `CombinedGeometry Exclude`), com os estilos `MediaIconButtonStyle` e `PrimaryMediaIconButtonStyle`. A atribuição exigida pela licença gratuita da Vecteezy aparece em Configurações e no README.
+- **Release:** versão `1.0.0` no csproj, exibida em Configurações. `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.0-win-x64.zip`, um pacote self-contained de arquivo único. A pasta `release/` fica no `.gitignore`. O guia de uso do usuário final está no README.
+
+### 8.12 Fora do escopo (próximas subetapas)
+Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundationReader`, logging/hot-plug USB e empacotamento (`dotnet publish`).
+
+---
+
+## 9. Sequência de Desenvolvimento por Etapas
 
 1. **Etapa 0 — Alinhamento e Setup:**
    - Decidir a stack tecnológica e responder às questões em aberto.

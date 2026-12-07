@@ -1,0 +1,122 @@
+<Window Icon="pack://application:,,,/Resources/app.ico"
+        x:Class="TANKGManager.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:TANKGManager.App.Controls"
+        Title="Configurações"
+        SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#181818"
+        Foreground="#FFFFFF">
+    <StackPanel Margin="24,20,24,20">
+        <TextBlock Text="Configurações" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" />
+        <TextBlock Text="Cor de destaque" FontSize="13" FontWeight="SemiBold" Foreground="#B3B3B3" Margin="0,0,0,16" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Roda de cores: ângulo = matiz, distância do centro = saturação -->
+            <controls:ColorWheel Grid.Column="0"
+                                 Width="230" Height="230"
+                                 Hue="{Binding Hue, Mode=TwoWay}"
+                                 Saturation="{Binding Saturation, Mode=TwoWay}"
+                                 Value="{Binding Value}" />
+
+            <StackPanel Grid.Column="1" Width="230" Margin="24,0,0,0">
+                <TextBlock Text="Brilho" FontSize="12" Foreground="#B3B3B3" />
+                <Slider Minimum="0.15" Maximum="1"
+                        Value="{Binding Value, Mode=TwoWay}"
+                        Style="{StaticResource SpotifySliderStyle}"
+                        Margin="0,0,0,10" />
+
+                <TextBlock Text="Código (hex)" FontSize="12" Foreground="#B3B3B3" Margin="0,0,0,4" />
+                <TextBox Text="{Binding HexText, UpdateSourceTrigger=PropertyChanged}"
+                         Height="30" FontSize="13" Padding="8,0" Width="120"
+                         HorizontalAlignment="Left" MaxLength="7" />
+
+                <TextBlock Text="Sugestões" FontSize="12" Foreground="#B3B3B3" Margin="0,16,0,6" />
+                <ItemsControl ItemsSource="{Binding PresetColors}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.SelectPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip="{Binding}"
+                                    Cursor="Hand"
+                                    Margin="0,0,6,6">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Swatch" Width="22" Height="22"
+                                                Background="{Binding}"
+                                                BorderBrush="#333333" BorderThickness="1" />
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Swatch" Property="BorderBrush" Value="#FFFFFF" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Pré-visualização" FontSize="12" Foreground="#B3B3B3" Margin="0,10,0,6" />
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="40" Height="40" Background="{Binding AccentHex}" BorderBrush="#333333" BorderThickness="1" />
+                    <Button Content="▶ Botão" Margin="12,0,0,0" IsHitTestVisible="False"
+                            Style="{StaticResource PrimaryButtonStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Áudio -->
+        <Border Height="1" Background="#2A2A2A" Margin="0,22,0,16" />
+        <TextBlock Text="Áudio" FontSize="13" FontWeight="SemiBold" Foreground="#B3B3B3" Margin="0,0,0,10" />
+        <CheckBox IsChecked="{Binding IsBitPerfectEnabled}" Foreground="#FFFFFF" Cursor="Hand">
+            <StackPanel>
+                <TextBlock Text="Reprodução bit-perfect (WASAPI exclusivo)" FontSize="13" FontWeight="SemiBold" />
+                <TextBlock FontSize="11.5" Foreground="#9A9A9A" TextWrapping="Wrap" MaxWidth="440" Margin="0,3,0,0"
+                           Text="Envia o áudio direto para a placa de som, na taxa original do arquivo, sem o mixer do Windows (mesmo método do foobar2000). Enquanto toca, outros programas ficam sem som. Para ser bit-perfect de verdade, mantenha o volume em 100% e ajuste no amplificador." />
+            </StackPanel>
+        </CheckBox>
+
+        <!-- Sobre (inclui a atribuição exigida pela licença gratuita dos ícones) -->
+        <Border Height="1" Background="#2A2A2A" Margin="0,18,0,12" />
+        <TextBlock FontSize="11.5" Foreground="#8A8A8A" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Left">
+            <Run x:Name="VersionRun" Text="TANK-G Manager" FontWeight="SemiBold" Foreground="#B3B3B3" />
+            <Run Text=" · Ícones dos controles de mídia: " />
+            <Hyperlink NavigateUri="https://www.vecteezy.com" RequestNavigate="Hyperlink_RequestNavigate" Foreground="#B3B3B3">Vecteezy.com</Hyperlink>
+        </TextBlock>
+
+        <TextBlock Text="{Binding StatusMessage}" Foreground="#E57373" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <DockPanel Margin="0,20,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Restaurar padrão" Command="{Binding ResetCommand}"
+                    Style="{StaticResource ActionButtonStyle}" MinWidth="120" Height="32" />
+            <Button DockPanel.Dock="Right" Content="Salvar" Command="{Binding SaveCommand}" IsDefault="True"
+                    Style="{StaticResource PrimaryButtonStyle}" MinWidth="96" Height="32" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Cancelar" Command="{Binding CancelCommand}" IsCancel="True"
+                    Style="{StaticResource ActionButtonStyle}" MinWidth="96" Height="32" />
+        </DockPanel>
+    </StackPanel>
+</Window>

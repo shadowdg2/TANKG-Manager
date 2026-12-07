@@ -38,11 +38,20 @@ public sealed class SyncEngine : ISyncEngine
 
     public async Task LoadTrackMappingsAsync(Guid trackId)
     {
+        // Recarregar a MESMA faixa (ex.: após editar um marcador no Timeline Editor) preserva
+        // o último PC enviado: a pedaleira já está nesse preset, então não há motivo para reenviá-lo.
+        // Trocar de faixa reinicia a deduplicação.
+        var isSameTrack = _currentTrackId == trackId;
         _currentTrackId = trackId;
-        _mappings = (await _mappingRepository.GetByTrackIdAsync(trackId)).ToList();
-        
+        _mappings = (await _mappingRepository.GetByTrackIdAsync(trackId))
+            .OrderBy(m => m.TimestampMs)
+            .ToList();
+
         HasInitialPreset = _mappings.Any(m => m.TimestampMs == 0);
-        LastSentProgramNumber = null;
+        if (!isSameTrack)
+        {
+            LastSentProgramNumber = null;
+        }
         ActiveEvent = null;
         NextEvent = _mappings.FirstOrDefault();
 
@@ -79,8 +88,9 @@ public sealed class SyncEngine : ISyncEngine
             // De Rehearsal para Automatic (ou Disabled para Automatic/Rehearsal)
             UpdateState(currentPositionMs);
             
-            // Regra 10: De Rehearsal para Automatic durante reprodução, sincroniza e envia imediatamente.
-            if (mode == SyncMode.Automatic && isPlaying)
+            // Regra 10: ao entrar em Automatic, sincroniza e envia imediatamente o preset da posição atual
+            // (mesmo parado: a pedaleira já fica no preset certo antes da primeira nota).
+            if (mode == SyncMode.Automatic)
             {
                 SendActiveEventIfChanged();
             }
@@ -92,12 +102,14 @@ public sealed class SyncEngine : ISyncEngine
         if (CurrentMode == SyncMode.Disabled || _mappings.Count == 0)
             return;
 
-        if (UpdateState(currentPositionMs))
+        UpdateState(currentPositionMs);
+
+        // Envia sempre que o preset devido for diferente do último enviado (deduplicação por PC),
+        // e não apenas quando o evento ativo muda. Isso garante o preset de 00:00 quando o modo
+        // Automático é ligado com a música parada no início e depois o usuário dá Play.
+        if (CurrentMode == SyncMode.Automatic)
         {
-            if (CurrentMode == SyncMode.Automatic)
-            {
-                SendActiveEventIfChanged();
-            }
+            SendActiveEventIfChanged();
         }
     }
 

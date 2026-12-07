@@ -1,0 +1,107 @@
+using System.Text.Json;
+using TANKGManager.Core.Models;
+using TANKGManager.Core.Repositories;
+using TANKGManager.Core.Utils;
+
+namespace TANKGManager.Infrastructure.Persistence;
+
+/// <summary>
+/// Preferências do usuário em um arquivo JSON simples (%LocalAppData%\TANKGManager\settings.json).
+/// Arquivo ausente, corrompido ou com cor inválida → valores padrão (o app nunca deixa de abrir por isso).
+/// </summary>
+public sealed class JsonAppSettingsRepository : IAppSettingsRepository
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private readonly string _filePath;
+
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public JsonAppSettingsRepository(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("O caminho do arquivo de configurações é obrigatório.", nameof(filePath));
+        _filePath = filePath;
+    }
+
+    public async Task<AppSettings> LoadAsync()
+    {
+        try
+        {
+            if (!File.Exists(_filePath))
+                return AppSettings.Default;
+
+            await using var stream = File.OpenRead(_filePath);
+            var dto = await JsonSerializer.DeserializeAsync<SettingsDto>(stream, Options);
+
+            if (dto is null) return AppSettings.Default;
+
+            // Cada campo é validado separadamente: um valor ruim não descarta os demais.
+            var accent = dto.AccentColor is { } hex && ColorMath.TryParseHex(hex, out var rgb)
+                ? ColorMath.ToHex(rgb)
+                : AppSettings.Default.AccentColorHex;
+            var volume = dto.Volume is { } v && double.IsFinite(v) ? Math.Clamp(v, 0, 1) : AppSettings.Default.Volume;
+            var midi = string.IsNullOrWhiteSpace(dto.MidiDeviceName) ? null : dto.MidiDeviceName;
+
+            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return AppSettings.Default;
+        }
+    }
+
+    public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        await _gate.WaitAsync();
+        try
+        {
+            var updated = update(await LoadAsync());
+            await SaveCoreAsync(updated);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task SaveAsync(AppSettings settings)
+    {
+        await _gate.WaitAsync();
+        try { await SaveCoreAsync(settings); }
+        finally { _gate.Release(); }
+    }
+
+    private async Task SaveCoreAsync(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var directory = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        // Grava em arquivo temporário e substitui: uma queda no meio não corrompe o arquivo atual.
+        var temp = _filePath + ".tmp";
+        await using (var stream = File.Create(temp))
+        {
+            await JsonSerializer.SerializeAsync(stream, new SettingsDto
+            {
+                AccentColor = settings.AccentColorHex,
+                Volume = Math.Round(settings.Volume, 4),
+                MidiDeviceName = settings.MidiDeviceName,
+                ExclusiveMode = settings.ExclusiveMode
+            }, Options);
+        }
+        File.Move(temp, _filePath, overwrite: true);
+    }
+
+    private sealed class SettingsDto
+    {
+        public string? AccentColor { get; set; }
+        public double? Volume { get; set; }
+        public string? MidiDeviceName { get; set; }
+        public bool? ExclusiveMode { get; set; }
+    }
+}

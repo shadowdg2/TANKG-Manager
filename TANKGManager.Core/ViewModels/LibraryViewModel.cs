@@ -16,6 +16,9 @@ public sealed class LibraryViewModel : ViewModelBase
     private readonly ITrackImportService _trackImportService;
     private readonly ILibraryIntegrityService _integrityService;
     private readonly IUserInteractionService _interactionService;
+    private readonly IAlbumArtService? _albumArtService;
+    private readonly Dictionary<Guid, string?> _albumArtByTrack = [];
+    private AlbumGroupViewModel? _selectedAlbum;
 
     private readonly List<Track> _allTracks = [];
     private LibraryNavigationMode _navigationMode = LibraryNavigationMode.AllTracks;
@@ -26,6 +29,7 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public ObservableCollection<TrackItemViewModel> DisplayedTracks { get; } = [];
     public ObservableCollection<ArtistGroupViewModel> ArtistGroups { get; } = [];
+    public ObservableCollection<AlbumGroupViewModel> Albums { get; } = [];
     public ObservableCollection<SetlistItemViewModel> Setlists { get; } = [];
 
     public PlayerViewModel PlayerViewModel { get; }
@@ -37,24 +41,53 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             if (SetProperty(ref _navigationMode, value))
             {
+                if (value != LibraryNavigationMode.Albums)
+                    SelectedAlbum = null;
+
                 OnPropertyChanged(nameof(IsAllTracksSelected));
-                OnPropertyChanged(nameof(IsArtistsAlbumsSelected));
+                OnPropertyChanged(nameof(IsArtistsSelected));
+                OnPropertyChanged(nameof(IsAlbumsSelected));
                 OnPropertyChanged(nameof(IsSetlistSelected));
                 OnPropertyChanged(nameof(CurrentViewTitle));
                 OnPropertyChanged(nameof(IsFlatTrackListVisible));
+                OnPropertyChanged(nameof(IsAlbumGridVisible));
+                OnPropertyChanged(nameof(IsAlbumDetailVisible));
             }
         }
     }
 
     public bool IsAllTracksSelected => NavigationMode == LibraryNavigationMode.AllTracks;
-    public bool IsArtistsAlbumsSelected => NavigationMode == LibraryNavigationMode.ArtistsAndAlbums;
+    public bool IsArtistsSelected => NavigationMode == LibraryNavigationMode.Artists;
+    public bool IsAlbumsSelected => NavigationMode == LibraryNavigationMode.Albums;
     public bool IsSetlistSelected => NavigationMode == LibraryNavigationMode.Setlist;
-    public bool IsFlatTrackListVisible => NavigationMode != LibraryNavigationMode.ArtistsAndAlbums;
+    public bool IsFlatTrackListVisible => NavigationMode is LibraryNavigationMode.AllTracks or LibraryNavigationMode.Setlist;
+
+    /// <summary>Grade de capas (Álbuns sem álbum aberto).</summary>
+    public bool IsAlbumGridVisible => IsAlbumsSelected && SelectedAlbum is null;
+
+    /// <summary>Página de um álbum aberto (capa + título + faixas).</summary>
+    public bool IsAlbumDetailVisible => IsAlbumsSelected && SelectedAlbum is not null;
+
+    /// <summary>Álbum aberto na visão Álbuns (null = mostrando a grade).</summary>
+    public AlbumGroupViewModel? SelectedAlbum
+    {
+        get => _selectedAlbum;
+        private set
+        {
+            if (SetProperty(ref _selectedAlbum, value))
+            {
+                OnPropertyChanged(nameof(IsAlbumGridVisible));
+                OnPropertyChanged(nameof(IsAlbumDetailVisible));
+                OnPropertyChanged(nameof(CurrentViewTitle));
+            }
+        }
+    }
 
     public string CurrentViewTitle => NavigationMode switch
     {
         LibraryNavigationMode.AllTracks => "Todas as Músicas",
-        LibraryNavigationMode.ArtistsAndAlbums => "Artistas e Álbuns",
+        LibraryNavigationMode.Artists => "Artistas",
+        LibraryNavigationMode.Albums => "Álbuns",
         LibraryNavigationMode.Setlist => SelectedSetlist is not null ? $"Setlist: {SelectedSetlist.Name}" : "Setlist",
         _ => "Biblioteca"
     };
@@ -98,7 +131,11 @@ public sealed class LibraryViewModel : ViewModelBase
     }
 
     public RelayCommand SelectAllTracksCommand { get; }
-    public RelayCommand SelectArtistsAlbumsCommand { get; }
+    public RelayCommand SelectArtistsCommand { get; }
+    public RelayCommand SelectAlbumsCommand { get; }
+    public RelayCommand OpenAlbumCommand { get; }
+    public RelayCommand BackToAlbumsCommand { get; }
+    public RelayCommand PlayAlbumCommand { get; }
     public AsyncRelayCommand ImportTrackCommand { get; }
     public AsyncRelayCommand VerifyIntegrityCommand { get; }
     public AsyncRelayCommand RelinkTrackCommand { get; }
@@ -118,7 +155,8 @@ public sealed class LibraryViewModel : ViewModelBase
         ITrackImportService trackImportService,
         ILibraryIntegrityService integrityService,
         IUserInteractionService interactionService,
-        PlayerViewModel playerViewModel)
+        PlayerViewModel playerViewModel,
+        IAlbumArtService? albumArtService = null)
     {
         _trackRepository = trackRepository ?? throw new ArgumentNullException(nameof(trackRepository));
         _setlistRepository = setlistRepository ?? throw new ArgumentNullException(nameof(setlistRepository));
@@ -126,6 +164,7 @@ public sealed class LibraryViewModel : ViewModelBase
         _integrityService = integrityService ?? throw new ArgumentNullException(nameof(integrityService));
         _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
         PlayerViewModel = playerViewModel ?? throw new ArgumentNullException(nameof(playerViewModel));
+        _albumArtService = albumArtService;
 
         SelectAllTracksCommand = new RelayCommand(() =>
         {
@@ -134,10 +173,32 @@ public sealed class LibraryViewModel : ViewModelBase
             RefreshDisplayedAllTracks();
         });
 
-        SelectArtistsAlbumsCommand = new RelayCommand(() =>
+        SelectArtistsCommand = new RelayCommand(() =>
         {
             SelectedSetlist = null;
-            NavigationMode = LibraryNavigationMode.ArtistsAndAlbums;
+            NavigationMode = LibraryNavigationMode.Artists;
+        });
+
+        SelectAlbumsCommand = new RelayCommand(() =>
+        {
+            SelectedSetlist = null;
+            NavigationMode = LibraryNavigationMode.Albums;
+            SelectedAlbum = null; // clicar em "Álbuns" sempre volta para a grade
+        });
+
+        OpenAlbumCommand = new RelayCommand(p =>
+        {
+            if (p is AlbumGroupViewModel album) OpenAlbum(album);
+        });
+
+        BackToAlbumsCommand = new RelayCommand(() => SelectedAlbum = null);
+
+        PlayAlbumCommand = new RelayCommand(p =>
+        {
+            var album = p as AlbumGroupViewModel ?? SelectedAlbum;
+            var first = album?.Tracks.FirstOrDefault(t => !t.IsOffline);
+            if (album is not null && first is not null)
+                _ = PlayerViewModel.PlayTrackAsync(first.Track, album.Tracks.Select(t => t.Track));
         });
 
         ImportTrackCommand = new AsyncRelayCommand(ImportTrackAsync);
@@ -155,7 +216,7 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             if (p is TrackItemViewModel item)
             {
-                _ = PlayerViewModel.PlayTrackAsync(item.Track, DisplayedTracks.Select(t => t.Track));
+                _ = PlayerViewModel.PlayTrackAsync(item.Track, GetPlaybackContext(item));
             }
         });
 
@@ -178,13 +239,82 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Abre o seletor (com seleção múltipla). Uma música → fluxo simples com avisos específicos;
+    /// várias → importação em lote com um único resumo no final.
+    /// </summary>
     public async Task ImportTrackAsync()
     {
-        var path = _interactionService.PickAudioFileToImport();
-        if (string.IsNullOrWhiteSpace(path))
-            return;
+        var paths = _interactionService.PickAudioFilesToImport()
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        await ImportTrackFromPathAsync(path);
+        switch (paths.Count)
+        {
+            case 0:
+                return;
+            case 1:
+                await ImportTrackFromPathAsync(paths[0]);
+                break;
+            default:
+                var result = await ImportTracksFromPathsAsync(paths);
+                if (result.HasProblems)
+                    _interactionService.ShowInfo("Importação concluída", result.DetailedReport);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Importa vários arquivos em sequência. Cada arquivo é independente: um erro não interrompe os
+    /// demais. A biblioteca é recarregada UMA vez no final (e não a cada música).
+    /// </summary>
+    public async Task<ImportBatchResult> ImportTracksFromPathsAsync(IReadOnlyList<string> filePaths)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+
+        var result = new ImportBatchResult();
+        IsBusy = true;
+        try
+        {
+            for (var i = 0; i < filePaths.Count; i++)
+            {
+                var path = filePaths[i];
+                StatusMessage = $"Importando {i + 1} de {filePaths.Count}: {Path.GetFileName(path)}...";
+
+                try
+                {
+                    result.Imported.Add(await _trackImportService.ImportTrackAsync(path));
+                }
+                catch (DuplicateEntityException)
+                {
+                    result.Duplicates.Add(path);
+                }
+                catch (UnsupportedAudioFormatException ex)
+                {
+                    result.Failures.Add(new ImportFailure(path, ex.Message));
+                }
+                catch (AudioFileAccessException ex)
+                {
+                    result.Failures.Add(new ImportFailure(path, ex.Message));
+                }
+                catch (Exception ex)
+                {
+                    // Qualquer outro problema (arquivo corrompido etc.) também não derruba o lote.
+                    result.Failures.Add(new ImportFailure(path, ex.Message));
+                }
+            }
+
+            if (result.Imported.Count > 0)
+                await ReloadDataInternalAsync();
+
+            StatusMessage = result.StatusSummary;
+            return result;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public async Task ImportTrackFromPathAsync(string filePath)
@@ -252,6 +382,7 @@ public sealed class LibraryViewModel : ViewModelBase
         try
         {
             var relinked = await _integrityService.RelinkTrackAsync(trackId, newFilePath);
+            _albumArtByTrack.Remove(trackId); // arquivo voltou: a capa deve ser lida de novo
             await ReloadDataInternalAsync();
             StatusMessage = $"Arquivo relocalizado: {relinked.Title}.";
         }
@@ -311,6 +442,11 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             var created = await _setlistRepository.AddAsync(new Setlist(Guid.NewGuid(), name, DateTimeOffset.UtcNow));
             await ReloadSetlistsAsync(selectSetlistId: created.Id);
+
+            // Abre a Setlist recém-criada (antes ela ficava destacada na lateral, mas a tela
+            // continuava em outra visão — e clicar nela não fazia nada, pois já "estava selecionada").
+            NavigationMode = LibraryNavigationMode.Setlist;
+            await LoadSelectedSetlistTracksAsync();
             StatusMessage = $"Setlist '{created.Name}' criada.";
         }
         catch (DuplicateEntityException ex)
@@ -429,31 +565,39 @@ public sealed class LibraryViewModel : ViewModelBase
 
     public async Task MoveTrackInSetlistAsync(TrackItemViewModel? trackItem, int delta)
     {
-        if (trackItem is null || SelectedSetlist is null)
+        if (trackItem is null) return;
+        var currentIndex = IndexOfDisplayed(trackItem.Id);
+        if (currentIndex < 0) return;
+        await MoveTrackInSetlistToIndexAsync(trackItem, currentIndex + delta);
+    }
+
+    /// <summary>
+    /// Move uma faixa da Setlist aberta para a posição <paramref name="targetIndex"/> (0 = topo).
+    /// Usado pelos botões ↑/↓ e pelo arrastar-e-soltar. Persiste a nova ordem no banco.
+    /// </summary>
+    public async Task MoveTrackInSetlistToIndexAsync(TrackItemViewModel? trackItem, int targetIndex)
+    {
+        if (trackItem is null || SelectedSetlist is null || NavigationMode != LibraryNavigationMode.Setlist)
             return;
 
-        var currentIndex = -1;
-        for (var i = 0; i < DisplayedTracks.Count; i++)
-        {
-            if (DisplayedTracks[i].Id == trackItem.Id)
-            {
-                currentIndex = i;
-                break;
-            }
-        }
-
-        var targetIndex = currentIndex + delta;
-        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= DisplayedTracks.Count)
+        var currentIndex = IndexOfDisplayed(trackItem.Id);
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= DisplayedTracks.Count || targetIndex == currentIndex)
             return;
 
         var orderedIds = DisplayedTracks.Select(t => t.Id).ToList();
-        var movedId = orderedIds[currentIndex];
         orderedIds.RemoveAt(currentIndex);
-        orderedIds.Insert(targetIndex, movedId);
+        orderedIds.Insert(targetIndex, trackItem.Id);
 
         await _setlistRepository.ReorderTracksAsync(SelectedSetlist.Id, orderedIds);
         await LoadSelectedSetlistTracksAsync();
         StatusMessage = $"Ordem atualizada na Setlist '{SelectedSetlist.Name}'.";
+    }
+
+    private int IndexOfDisplayed(Guid trackId)
+    {
+        for (var i = 0; i < DisplayedTracks.Count; i++)
+            if (DisplayedTracks[i].Id == trackId) return i;
+        return -1;
     }
 
     public async Task RemoveTrackFromSetlistAsync(TrackItemViewModel? trackItem)
@@ -466,13 +610,107 @@ public sealed class LibraryViewModel : ViewModelBase
         StatusMessage = $"'{trackItem.Title}' removida da Setlist '{SelectedSetlist.Name}'.";
     }
 
+    /// <summary>Abre a página de um álbum na visão Álbuns.</summary>
+    public void OpenAlbum(AlbumGroupViewModel album)
+    {
+        ArgumentNullException.ThrowIfNull(album);
+        SelectedSetlist = null;
+        NavigationMode = LibraryNavigationMode.Albums;
+        SelectedAlbum = album;
+    }
+
+    /// <summary>
+    /// Fila de reprodução coerente com o que está na tela: o álbum aberto, o álbum da faixa
+    /// (visão Artistas) ou a lista exibida (Todas as Músicas / Setlist).
+    /// </summary>
+    public IEnumerable<Track> GetPlaybackContext(TrackItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (NavigationMode == LibraryNavigationMode.Albums && SelectedAlbum is not null)
+            return SelectedAlbum.Tracks.Select(t => t.Track).ToList();
+
+        if (NavigationMode == LibraryNavigationMode.Artists)
+        {
+            var album = ArtistGroups.SelectMany(a => a.Albums).FirstOrDefault(a => a.Tracks.Contains(item));
+            if (album is not null)
+                return album.Tracks.Select(t => t.Track).ToList();
+        }
+
+        return DisplayedTracks.Select(t => t.Track).ToList();
+    }
+
+    #region Capas de álbum
+
+    /// <summary>
+    /// Busca as capas de todas as faixas (em segundo plano, uma por vez) e aplica
+    /// a cada item visível assim que chegam. Capas já conhecidas não são buscadas de novo.
+    /// </summary>
+    public async Task LoadAlbumArtAsync()
+    {
+        if (_albumArtService is null) return;
+
+        foreach (var track in _allTracks.ToList())
+        {
+            if (_albumArtByTrack.ContainsKey(track.Id)) continue;
+
+            string? path;
+            try
+            {
+                path = await _albumArtService.GetAlbumArtPathAsync(track);
+            }
+            catch (Exception)
+            {
+                path = null;
+            }
+
+            _albumArtByTrack[track.Id] = path;
+            if (path is not null)
+                ApplyAlbumArt(track.Id, path);
+        }
+    }
+
+    private void ApplyAlbumArt(Guid trackId, string? path)
+    {
+        foreach (var item in DisplayedTracks.Where(t => t.Id == trackId))
+            item.AlbumArtPath = path;
+
+        foreach (var album in ArtistGroups.SelectMany(a => a.Albums).Concat(Albums))
+        {
+            if (album.Tracks.Any(t => t.Id == trackId))
+                album.ApplyAlbumArt(trackId, path);
+        }
+    }
+
+    /// <summary>Preenche itens recém-criados com as capas já conhecidas (sem nova leitura).</summary>
+    private void ApplyKnownAlbumArt()
+    {
+        foreach (var (trackId, path) in _albumArtByTrack)
+        {
+            if (path is not null)
+                ApplyAlbumArt(trackId, path);
+        }
+    }
+
+    private TrackItemViewModel CreateTrackItem(Track track) => new(track)
+    {
+        AlbumArtPath = _albumArtByTrack.GetValueOrDefault(track.Id)
+    };
+
+    #endregion
+
     private async Task ReloadDataInternalAsync()
     {
         var tracks = await _trackRepository.GetAllAsync();
         _allTracks.Clear();
         _allTracks.AddRange(tracks);
 
+        // Faixas que saíram da biblioteca deixam de ter capa memorizada.
+        foreach (var id in _albumArtByTrack.Keys.Where(id => _allTracks.All(t => t.Id != id)).ToList())
+            _albumArtByTrack.Remove(id);
+
         RebuildArtistGroups();
+        RebuildAlbums();
         await ReloadSetlistsAsync(selectSetlistId: SelectedSetlist?.Id);
 
         if (NavigationMode == LibraryNavigationMode.AllTracks)
@@ -483,6 +721,26 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             await LoadSelectedSetlistTracksAsync();
         }
+
+        _ = LoadAlbumArtAsync();
+    }
+
+    private void RebuildAlbums()
+    {
+        var openAlbum = SelectedAlbum;
+        Albums.Clear();
+        foreach (var group in LibraryOrganizer.GroupByAlbum(_allTracks))
+            Albums.Add(new AlbumGroupViewModel(group));
+
+        // Mantém aberto o mesmo álbum após recarregar (ex.: após remover uma faixa dele).
+        if (openAlbum is not null)
+        {
+            SelectedAlbum = Albums.FirstOrDefault(a =>
+                string.Equals(a.Album, openAlbum.Album, StringComparison.CurrentCultureIgnoreCase) &&
+                string.Equals(a.Artist, openAlbum.Artist, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        ApplyKnownAlbumArt();
     }
 
     private void RebuildArtistGroups()
@@ -493,6 +751,7 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             ArtistGroups.Add(new ArtistGroupViewModel(group));
         }
+        ApplyKnownAlbumArt();
     }
 
     private void RefreshDisplayedAllTracks()
@@ -500,7 +759,7 @@ public sealed class LibraryViewModel : ViewModelBase
         DisplayedTracks.Clear();
         foreach (var track in _allTracks)
         {
-            DisplayedTracks.Add(new TrackItemViewModel(track));
+            DisplayedTracks.Add(CreateTrackItem(track));
         }
     }
 
@@ -540,7 +799,7 @@ public sealed class LibraryViewModel : ViewModelBase
         {
             if (tracksById.TryGetValue(st.TrackId, out var track))
             {
-                DisplayedTracks.Add(new TrackItemViewModel(track));
+                DisplayedTracks.Add(CreateTrackItem(track));
             }
         }
     }

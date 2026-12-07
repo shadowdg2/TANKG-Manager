@@ -1,0 +1,263 @@
+<UserControl x:Class="TANKGManager.App.Controls.TimelineEditorControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:TANKGManager.App"
+             xmlns:controls="clr-namespace:TANKGManager.App.Controls"
+             Focusable="True"
+             FocusVisualStyle="{x:Null}"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <UserControl.Resources>
+        <app:TimelineXConverter x:Key="TimelineX" />
+
+        <!-- Botões compactos de ajuste fino -->
+        <Style x:Key="NudgeButtonStyle" TargetType="Button" BasedOn="{StaticResource SmallTrackButtonStyle}">
+            <Setter Property="Height" Value="22" />
+            <Setter Property="MinWidth" Value="40" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== Cabeçalho: sempre visível, com botão recolher/expandir ===================== -->
+        <DockPanel Grid.Row="0" Margin="10,3,16,3" LastChildFill="False">
+            <Button DockPanel.Dock="Left"
+                    Command="{Binding ToggleExpandedCommand}"
+                    Style="{StaticResource SmallTrackButtonStyle}"
+                    Margin="0"
+                    Padding="8,2"
+                    Height="22"
+                    ToolTip="Mostrar / ocultar a linha do tempo">
+                <TextBlock>
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="▾  Linha do tempo" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                    <Setter Property="Text" Value="▸  Linha do tempo" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Button>
+            <TextBlock DockPanel.Dock="Left"
+                       Text="{Binding MarkersSummary}"
+                       Foreground="#8A8A8A"
+                       FontSize="11"
+                       VerticalAlignment="Center"
+                       Margin="10,0,0,0" />
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="16,0,16,8"
+              Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="360" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===================== Trilha (régua + waveform + marcadores + playhead) ===================== -->
+            <Grid Grid.Column="0" VerticalAlignment="Top">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="18" />
+                    <RowDefinition Height="120" />
+                </Grid.RowDefinitions>
+
+                <!-- Régua: marcas de tempo desenhadas pelo code-behind (intervalo calculado em TimelineMath) -->
+                <Canvas x:Name="RulerCanvas" Grid.Row="0" Margin="16,0" IsHitTestVisible="False" />
+
+                <Border Grid.Row="1" Background="#1A1A1A" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4">
+                    <Grid x:Name="TrackSurface"
+                          Background="Transparent"
+                          ClipToBounds="True"
+                          Cursor="Cross"
+                          MouseLeftButtonDown="Track_MouseLeftButtonDown"
+                          ToolTip="Clique em uma área vazia para adicionar um marcador">
+
+                        <!-- Área útil do tempo, com margem interna para que os marcadores em 00:00
+                             e no fim da música apareçam inteiros (sem cortar o rótulo). -->
+                        <Grid x:Name="TimelineArea" Margin="15,0">
+
+                            <!-- Forma de onda da música (abaixo da faixa dos rótulos dos presets) -->
+                            <controls:WaveformView Peaks="{Binding WaveformPeaks}"
+                                                   Fill="{DynamicResource AccentMutedBrush}"
+                                                   Margin="0,26,0,4"
+                                                   IsHitTestVisible="False" />
+
+                            <!-- Linha central (visível quando não há waveform) -->
+                            <Rectangle Height="1" Fill="#333333" Margin="0,26,0,4" VerticalAlignment="Center" IsHitTestVisible="False" />
+
+                            <TextBlock Text="Gerando forma de onda…"
+                                       Foreground="#6A6A6A"
+                                       FontSize="11"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Bottom"
+                                       Margin="0,0,8,4"
+                                       IsHitTestVisible="False"
+                                       Visibility="{Binding IsWaveformLoading, Converter={StaticResource BoolToVisibility}}" />
+
+                            <!-- Marcadores -->
+                            <ItemsControl ItemsSource="{Binding Markers}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left">
+                                            <Setter.Value>
+                                                <MultiBinding Converter="{StaticResource TimelineX}" ConverterParameter="-15">
+                                                    <Binding Path="DisplayTimestampMs" />
+                                                    <Binding Path="DataContext.TotalDurationMs" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                    <Binding Path="ActualWidth" ElementName="TimelineArea" />
+                                                </MultiBinding>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Setter Property="Panel.ZIndex" Value="1" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="Panel.ZIndex" Value="2" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <!-- Área de clique de 30px centrada no instante do evento -->
+                                        <Grid Width="30" Height="118"
+                                              Background="Transparent"
+                                              Cursor="SizeWE"
+                                              ToolTip="{Binding ToolTipText}"
+                                              MouseLeftButtonDown="Marker_MouseLeftButtonDown"
+                                              MouseMove="Marker_MouseMove"
+                                              MouseLeftButtonUp="Marker_MouseLeftButtonUp"
+                                              LostMouseCapture="Marker_LostMouseCapture">
+                                            <Rectangle x:Name="Stem" Width="2" Fill="#9A9A9A" HorizontalAlignment="Center" Margin="0,20,0,0" />
+                                            <Border x:Name="Pill"
+                                                    VerticalAlignment="Top"
+                                                    HorizontalAlignment="Center"
+                                                    MinWidth="26"
+                                                    Height="20"
+                                                    Margin="0,2,0,0"
+                                                    Padding="4,0"
+                                                    CornerRadius="10"
+                                                    Background="#3A3A3A"
+                                                    BorderBrush="Transparent"
+                                                    BorderThickness="2">
+                                                <TextBlock x:Name="Code"
+                                                           Text="{Binding PresetCode}"
+                                                           Foreground="#FFFFFF"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <!-- Evento ativo (preset atual da pedaleira): cor de destaque -->
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                                <Setter TargetName="Code" Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+                                                <Setter TargetName="Stem" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                            </DataTrigger>
+                                            <!-- Evento selecionado: contorno branco -->
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter TargetName="Pill" Property="BorderBrush" Value="#FFFFFF" />
+                                                <Setter TargetName="Stem" Property="Width" Value="3" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsSelected}" Value="True" />
+                                                    <Condition Binding="{Binding IsActive}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="Stem" Property="Fill" Value="#FFFFFF" />
+                                            </MultiDataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Playhead: acompanha o Master Clock (PlayerViewModel.CurrentPositionMs) -->
+                            <Canvas IsHitTestVisible="False" Panel.ZIndex="3">
+                                <Rectangle Width="2" Height="120" Fill="#FFFFFF" Opacity="0.85">
+                                    <Canvas.Left>
+                                        <MultiBinding Converter="{StaticResource TimelineX}" ConverterParameter="-1">
+                                            <Binding Path="PositionMs" />
+                                            <Binding Path="TotalDurationMs" />
+                                            <Binding Path="ActualWidth" ElementName="TimelineArea" />
+                                        </MultiBinding>
+                                    </Canvas.Left>
+                                </Rectangle>
+                            </Canvas>
+                        </Grid>
+
+                        <!-- Estado vazio -->
+                        <TextBlock Text="Toque uma música para editar a linha do tempo"
+                                   Foreground="#6A6A6A"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   Visibility="{Binding HasTrack, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ===================== Painel de edição do marcador selecionado ===================== -->
+            <Border Grid.Column="1" Margin="12,0,0,0" Padding="12,8" Background="#141414" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4">
+                <StackPanel>
+                    <TextBlock Text="{Binding SelectedSummary}" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+
+                    <!-- Banco / Posição / Tempo exato -->
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding HasSelection}">
+                        <TextBlock Text="Banco" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <ComboBox ItemsSource="{Binding Banks}" SelectedItem="{Binding EditBank}" Width="52" Height="22" />
+
+                        <TextBlock Text="Pos" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <ComboBox ItemsSource="{Binding PositionOptions}"
+                                  SelectedValuePath="Value"
+                                  DisplayMemberPath="Label"
+                                  SelectedValue="{Binding EditPosition}"
+                                  Width="52" Height="22" />
+
+                        <TextBlock Text="Tempo" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <TextBox x:Name="TimestampBox"
+                                 Text="{Binding EditTimestampText, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="92" Height="22"
+                                 ToolTip="mm:ss.fff (ex.: 01:15.250) ou milissegundos (ex.: 75250). Enter aplica.">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding ApplyEditsCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </StackPanel>
+
+                    <!-- Ajuste fino: cada clique move o marcador e salva -->
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                ToolTip="Ajuste fino do marcador selecionado (salva a cada clique). Teclado: ← / → = 10 ms, Shift = 100 ms, Ctrl = 1 s.">
+                        <TextBlock Text="Ajuste" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <Button Content="−1s"  Command="{Binding NudgeCommand}" CommandParameter="-1000" Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="−100" Command="{Binding NudgeCommand}" CommandParameter="-100"  Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="−10"  Command="{Binding NudgeCommand}" CommandParameter="-10"   Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="+10"  Command="{Binding NudgeCommand}" CommandParameter="10"    Style="{StaticResource NudgeButtonStyle}" Margin="6,0,4,0" />
+                        <Button Content="+100" Command="{Binding NudgeCommand}" CommandParameter="100"   Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="+1s"  Command="{Binding NudgeCommand}" CommandParameter="1000"  Style="{StaticResource NudgeButtonStyle}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Aplicar" Command="{Binding ApplyEditsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,2" Height="22" />
+                        <Button Content="Excluir (Del)" Command="{Binding DeleteSelectedEventCommand}" Style="{StaticResource SmallTrackButtonStyle}" Height="22" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#8A8A8A" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

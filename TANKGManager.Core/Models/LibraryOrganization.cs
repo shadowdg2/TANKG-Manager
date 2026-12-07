@@ -49,4 +49,19 @@ public static class LibraryOrganizer
             })
             .ToList();
     }
+
+    /// <summary>
+    /// Lista plana de álbuns (estilo biblioteca do Spotify), ordenada por nome do álbum e depois artista.
+    /// Álbuns homônimos de artistas diferentes permanecem separados.
+    /// </summary>
+    public static IReadOnlyList<AlbumGroup> GroupByAlbum(IEnumerable<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+
+        return GroupByArtistAndAlbum(tracks)
+            .SelectMany(artist => artist.Albums)
+            .OrderBy(a => a.Album, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(a => a.Artist, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
 }
