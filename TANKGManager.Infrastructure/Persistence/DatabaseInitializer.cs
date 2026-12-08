@@ -59,8 +59,67 @@ public sealed class DatabaseInitializer
 
             CREATE INDEX IF NOT EXISTS IX_MappingEvents_Track_Time
                 ON MappingEvents (TrackId, TimestampMs);
+            """),
+
+        // v2 (pós-1.0): backing tracks vinculadas às músicas. Só cria tabela nova, então os
+        // dados existentes ficam intactos. Sem UNIQUE em TrackId: o banco já aceita várias
+        // backings por música. Apagar a música apaga só o vínculo (cascata), nunca o arquivo.
+        (2, """
+            CREATE TABLE IF NOT EXISTS BackingTracks (
+                Id TEXT PRIMARY KEY,
+                TrackId TEXT NOT NULL,
+                FilePath TEXT NOT NULL COLLATE NOCASE,
+                OffsetMs INTEGER NOT NULL DEFAULT 0,
+                Volume REAL NOT NULL DEFAULT 1.0 CHECK (Volume BETWEEN 0.0 AND 1.0),
+                PreferredMode INTEGER NOT NULL DEFAULT 1 CHECK (PreferredMode IN (0, 1)),
+                IsOffline INTEGER NOT NULL DEFAULT 0 CHECK (IsOffline IN (0, 1)),
+                AddedAt TEXT NOT NULL,
+                UNIQUE (TrackId, FilePath),
+                FOREIGN KEY (TrackId) REFERENCES Tracks(Id) ON DELETE CASCADE
+            );
+            """),
+
+        // v3: distingue "o usuário escolheu Original/Backing nesta música" de "segue a preferência
+        // geral". Vínculos já salvos em Original só podem ter vindo de uma escolha do usuário
+        // (o padrão era Backing), então ficam marcados como escolhidos e não mudam.
+        (3, """
+            ALTER TABLE BackingTracks
+                ADD COLUMN ModeChosenByUser INTEGER NOT NULL DEFAULT 0 CHECK (ModeChosenByUser IN (0, 1));
+
+            UPDATE BackingTracks SET ModeChosenByUser = CASE WHEN PreferredMode = 0 THEN 1 ELSE 0 END;
+            """),
+
+        // v4: (a) volume da backing até 150% (o SQLite não altera um CHECK: a tabela é recriada
+        // com os mesmos dados); (b) cada setlist pode escolher se as backings começam em Original
+        // ou Backing (nulo = segue as Configurações).
+        (4, """
+            CREATE TABLE BackingTracks_v4 (
+                Id TEXT PRIMARY KEY,
+                TrackId TEXT NOT NULL,
+                FilePath TEXT NOT NULL COLLATE NOCASE,
+                OffsetMs INTEGER NOT NULL DEFAULT 0,
+                Volume REAL NOT NULL DEFAULT 1.0 CHECK (Volume BETWEEN 0.0 AND 1.5),
+                PreferredMode INTEGER NOT NULL DEFAULT 1 CHECK (PreferredMode IN (0, 1)),
+                IsOffline INTEGER NOT NULL DEFAULT 0 CHECK (IsOffline IN (0, 1)),
+                AddedAt TEXT NOT NULL,
+                ModeChosenByUser INTEGER NOT NULL DEFAULT 0 CHECK (ModeChosenByUser IN (0, 1)),
+                UNIQUE (TrackId, FilePath),
+                FOREIGN KEY (TrackId) REFERENCES Tracks(Id) ON DELETE CASCADE
+            );
+
+            INSERT INTO BackingTracks_v4 (Id, TrackId, FilePath, OffsetMs, Volume, PreferredMode, IsOffline, AddedAt, ModeChosenByUser)
+                SELECT Id, TrackId, FilePath, OffsetMs, Volume, PreferredMode, IsOffline, AddedAt, ModeChosenByUser FROM BackingTracks;
+
+            DROP TABLE BackingTracks;
+            ALTER TABLE BackingTracks_v4 RENAME TO BackingTracks;
+
+            ALTER TABLE Setlists
+                ADD COLUMN BackingStartMode INTEGER NULL CHECK (BackingStartMode IS NULL OR BackingStartMode IN (0, 1));
             """)
     ];
+
+    /// <summary>Versão do esquema depois de todas as migrações.</summary>
+    public static int LatestSchemaVersion => Migrations[^1].Version;
 
     public DatabaseInitializer(SqliteConnectionFactory connectionFactory)
     {
@@ -70,14 +129,24 @@ public sealed class DatabaseInitializer
     /// <summary>
     /// Executa todas as migrações pendentes no banco de dados.
     /// </summary>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
+        MigrateToAsync(LatestSchemaVersion, cancellationToken);
+
+    /// <summary>
+    /// Executa as migrações pendentes até <paramref name="targetVersion"/> (inclusive).
+    /// Usado pelos testes para simular um banco antigo antes de atualizar.
+    /// </summary>
+    public async Task MigrateToAsync(int targetVersion, CancellationToken cancellationToken = default)
     {
+        if (targetVersion < 0 || targetVersion > LatestSchemaVersion)
+            throw new ArgumentOutOfRangeException(nameof(targetVersion));
+
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         var currentVersion = await ReadSchemaVersionAsync(connection, cancellationToken).ConfigureAwait(false);
 
         foreach (var (version, sql) in Migrations)
         {
-            if (version <= currentVersion)
+            if (version <= currentVersion || version > targetVersion)
                 continue;
 
             await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

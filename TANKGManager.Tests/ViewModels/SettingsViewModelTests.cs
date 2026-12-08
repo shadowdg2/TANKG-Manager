@@ -34,6 +34,32 @@ public sealed class SettingsViewModelTests : IDisposable
         new(_repository.Object, _theme.Object, _engine.Object, CultureInfo.GetCultureInfo(systemCulture));
 
     [Fact]
+    public async Task BackingStartMode_IsLoadedSavedAndAnnounced()
+    {
+        _stored = _stored with { BackingStartMode = AudioSourceMode.Original };
+        var announced = new List<AudioSourceMode>();
+        var sut = CreateSut();
+        sut.SettingsApplied += (_, s) => announced.Add(s.BackingStartMode);
+
+        await sut.InitializeAsync();
+        Assert.Equal(AudioSourceMode.Original, sut.BackingStartMode);
+        Assert.Equal([AudioSourceMode.Original], announced);
+        Assert.Equal(2, sut.BackingStartOptions.Count);
+
+        sut.BackingStartMode = AudioSourceMode.Backing;
+        Assert.True(sut.HasUnsavedChanges);
+        await sut.SaveAsync();
+
+        Assert.Equal(AudioSourceMode.Backing, _stored.BackingStartMode);
+        Assert.Equal(AudioSourceMode.Backing, announced.Last());
+
+        // Cancelar volta ao salvo.
+        sut.BackingStartMode = AudioSourceMode.Original;
+        sut.Cancel();
+        Assert.Equal(AudioSourceMode.Backing, sut.BackingStartMode);
+    }
+
+    [Fact]
     public void Constructor_StartsWithDefaultGreenWithoutApplyingTheme()
     {
         var sut = CreateSut();

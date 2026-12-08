@@ -1,3 +1,4 @@
+using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.ViewModels;
 using TANKGManager.Infrastructure.Import;
@@ -28,16 +29,26 @@ public sealed class LibraryViewModelTests : IDisposable
         public bool ConfirmResult { get; set; } = true;
         public Func<IReadOnlyList<SetlistItemViewModel>, SetlistItemViewModel?>? SetlistPicker { get; set; }
         public (int Bank, int Position)? NextBankPosition { get; set; }
+        public string? NextBackingPath { get; set; }
+        public BackingTrackAction NextBackingAction { get; set; } = BackingTrackAction.Cancel;
+        public List<(string Title, string Message)> Errors { get; } = [];
+        public List<(string FileName, bool IsOffline)> BackingQuestions { get; } = [];
 
         public IReadOnlyList<string> PickAudioFilesToImport() =>
             NextImportPaths ?? (NextImportPath is null ? [] : [NextImportPath]);
         public string? PickAudioFileToRelink(string trackTitle) => NextRelinkPath;
+        public string? PickBackingTrackFile(string trackTitle) => NextBackingPath;
+        public BackingTrackAction AskBackingTrackAction(string trackTitle, string currentFileName, bool isOffline)
+        {
+            BackingQuestions.Add((currentFileName, isOffline));
+            return NextBackingAction;
+        }
         public string? PromptForText(string title, string message, string initialValue = "") => NextPromptText;
         public SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle) =>
             SetlistPicker?.Invoke(setlists) ?? setlists.FirstOrDefault();
         public bool Confirm(string title, string message) => ConfirmResult;
         public void ShowInfo(string title, string message) => InfoMessages.Add((title, message));
-        public void ShowError(string title, string message) { }
+        public void ShowError(string title, string message) => Errors.Add((title, message));
         public (int Bank, int Position)? PromptForBankAndPosition(string title, string message, int initialBank = 1, int initialPosition = 1) => NextBankPosition;
     }
 
@@ -119,6 +130,78 @@ public sealed class LibraryViewModelTests : IDisposable
             // Excluir Setlist
             await vm.DeleteSetlistAsync(vm.Setlists[0].Id);
             Assert.Empty(vm.Setlists);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SetlistMenu_ChoosesBackingStart_RenamesAndDeletesTheClickedSetlist()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var setlistRepo = new SqliteSetlistRepository(db.ConnectionFactory);
+            var hasher = new Sha256FileHasher();
+            var interaction = new FakeUserInteractionService();
+            var player = new PlayerViewModel(new Moq.Mock<IAudioEngine>().Object);
+            var vm = new LibraryViewModel(trackRepo, setlistRepo,
+                new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), hasher),
+                new LibraryIntegrityService(trackRepo, hasher), interaction, player)
+            {
+                DefaultBackingMode = AudioSourceMode.Backing
+            };
+            await vm.LoadAsync();
+
+            var wav = Path.Combine(_tempDir, "Song.wav");
+            TestWavGenerator.CreateSilentWav(wav, 300);
+            interaction.NextImportPath = wav;
+            await vm.ImportTrackAsync();
+            await vm.CreateSetlistByNameAsync("Ensaio");
+            await vm.CreateSetlistByNameAsync("Show");
+            var show = vm.Setlists.Single(s => s.Name == "Show");
+
+            // Sem escolha própria: o menu marca a opção das Configurações.
+            Assert.Null(show.BackingStartMode);
+            Assert.True(show.StartsOnBacking);
+            vm.DefaultBackingMode = AudioSourceMode.Original;
+            Assert.True(show.StartsOnOriginal);
+            vm.DefaultBackingMode = AudioSourceMode.Backing;
+
+            // Escolha da setlist: salva no banco e marcada no menu.
+            await vm.SetSetlistBackingStartAsync(show, AudioSourceMode.Original);
+            Assert.True(show.StartsOnOriginal);
+            Assert.Equal(AudioSourceMode.Original, (await setlistRepo.GetByIdAsync(show.Id))!.BackingStartMode);
+
+            // Tocar da setlist leva a escolha para o player.
+            vm.SelectedSetlist = show;
+            await vm.AddTrackToSetlistAsync(show.Id, (await trackRepo.GetByFilePathAsync(wav))!.Id);
+            Assert.Single(vm.DisplayedTracks);
+            vm.PlayTrackCommand.Execute(vm.DisplayedTracks[0]);
+            Assert.Equal(AudioSourceMode.Original, player.QueueBackingStartMode);
+
+            // Mudar enquanto toca vale a partir da próxima música.
+            await vm.SetSetlistBackingStartAsync(show, AudioSourceMode.Backing);
+            Assert.Equal(AudioSourceMode.Backing, player.QueueBackingStartMode);
+
+            // Renomear pelo menu: age na setlist clicada e mantém a escolha.
+            var ensaio = vm.Setlists.Single(s => s.Name == "Ensaio");
+            Assert.True(vm.RenameSetlistCommand.CanExecute(ensaio));
+            await vm.SetSetlistBackingStartAsync(ensaio, AudioSourceMode.Original);
+            interaction.NextPromptText = "Ensaio geral";
+            await vm.RenameSelectedSetlistAsync(ensaio);
+            var renamed = vm.Setlists.Single(s => s.Name == "Ensaio geral");
+            Assert.Equal(AudioSourceMode.Original, renamed.BackingStartMode);
+            Assert.Equal(AudioSourceMode.Original, (await setlistRepo.GetByIdAsync(ensaio.Id))!.BackingStartMode);
+
+            // Excluir pelo menu: só a setlist clicada.
+            await vm.DeleteSelectedSetlistAsync(renamed);
+            Assert.Equal(["Show"], vm.Setlists.Select(s => s.Name));
+            Assert.Null(await setlistRepo.GetByIdAsync(ensaio.Id));
         }
         finally
         {
@@ -246,6 +329,79 @@ public sealed class LibraryViewModelTests : IDisposable
             interaction.NextImportPaths = [];
             await vm.ImportTrackAsync();
             Assert.Equal(5, vm.DisplayedTracks.Count);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task BackingTrackMenu_LinksShowsBadgeHandlesOfflineAndRemoves()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var wav = Path.Combine(_tempDir, "Song.wav");
+            var btPath = Path.Combine(_tempDir, "Song (no guitar).wav");
+            var btMoved = Path.Combine(_tempDir, "moved.wav");
+            var webm = Path.Combine(_tempDir, "Song.webm");
+            TestWavGenerator.CreateSilentWav(wav, 300);
+            TestWavGenerator.CreateSilentWav(btPath, 300);
+            File.WriteAllText(webm, "x");
+
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var setlistRepo = new SqliteSetlistRepository(db.ConnectionFactory);
+            var backingRepo = new SqliteBackingTrackRepository(db.ConnectionFactory);
+            var hasher = new Sha256FileHasher();
+            var backingService = new BackingTrackService(backingRepo, trackRepo);
+            var interaction = new FakeUserInteractionService();
+            var vm = new LibraryViewModel(trackRepo, setlistRepo,
+                new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), hasher),
+                new LibraryIntegrityService(trackRepo, hasher, backingRepo), interaction,
+                new PlayerViewModel(new Moq.Mock<IAudioEngine>().Object), albumArtService: null, backingService);
+
+            interaction.NextImportPath = wav;
+            await vm.ImportTrackAsync();
+            var item = vm.DisplayedTracks.Single();
+            Assert.False(item.HasBacking);
+
+            // .webm: recusado com aviso de conversão, nada vinculado.
+            interaction.NextBackingPath = webm;
+            await vm.ManageBackingTrackAsync(item);
+            Assert.Single(interaction.Errors);
+            Assert.False(vm.DisplayedTracks.Single().HasBacking);
+
+            // Vincular: selo "BT" aparece (também na visão de Artistas).
+            interaction.NextBackingPath = btPath;
+            await vm.ManageBackingTrackAsync(vm.DisplayedTracks.Single());
+            Assert.True(vm.DisplayedTracks.Single().HasBacking);
+            Assert.True(vm.ArtistGroups.Single().Albums.Single().Tracks.Single().HasBacking);
+            Assert.Empty(interaction.BackingQuestions); // não tinha backing: foi direto ao arquivo
+
+            // Arquivo some do disco → selo fica offline depois da verificação.
+            File.Move(btPath, btMoved);
+            await vm.VerifyIntegrityAsync();
+            Assert.True(vm.DisplayedTracks.Single().IsBackingOffline);
+
+            // Menu de novo: pergunta o que fazer, avisando que está offline; relocaliza.
+            interaction.NextBackingAction = BackingTrackAction.ChangeFile;
+            interaction.NextBackingPath = btMoved;
+            await vm.ManageBackingTrackAsync(vm.DisplayedTracks.Single());
+            Assert.Equal(("Song (no guitar).wav", true), interaction.BackingQuestions.Single());
+            Assert.False(vm.DisplayedTracks.Single().IsBackingOffline);
+
+            // Cancelar não muda nada.
+            interaction.NextBackingAction = BackingTrackAction.Cancel;
+            await vm.ManageBackingTrackAsync(vm.DisplayedTracks.Single());
+            Assert.True(vm.DisplayedTracks.Single().HasBacking);
+
+            // Remover o vínculo: selo some, arquivo continua no disco.
+            interaction.NextBackingAction = BackingTrackAction.Remove;
+            await vm.ManageBackingTrackAsync(vm.DisplayedTracks.Single());
+            Assert.False(vm.DisplayedTracks.Single().HasBacking);
+            Assert.True(File.Exists(btMoved));
         }
         finally
         {

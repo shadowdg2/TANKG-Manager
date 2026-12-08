@@ -10,6 +10,15 @@ public interface IUserInteractionService
     /// <summary>Abre o seletor de arquivos permitindo escolher VÁRIAS músicas. Lista vazia = cancelado.</summary>
     IReadOnlyList<string> PickAudioFilesToImport();
     string? PickAudioFileToRelink(string trackTitle);
+
+    /// <summary>
+    /// Seletor do arquivo de backing track (.mp3, .m4a, .wav, .flac; mostra também .webm/.opus
+    /// para que o app possa explicar que é preciso converter). Null = cancelado.
+    /// </summary>
+    string? PickBackingTrackFile(string trackTitle);
+
+    /// <summary>Música que já tem backing: trocar o arquivo, remover o vínculo ou cancelar.</summary>
+    BackingTrackAction AskBackingTrackAction(string trackTitle, string currentFileName, bool isOffline);
     string? PromptForText(string title, string message, string initialValue = "");
     SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle);
     bool Confirm(string title, string message);

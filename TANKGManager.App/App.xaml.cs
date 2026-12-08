@@ -49,18 +49,22 @@ public partial class App : Application
             var metadataReader = new TagLibAudioMetadataReader();
             var fileHasher = new Sha256FileHasher();
             var importService = new TrackImportService(trackRepository, metadataReader, fileHasher);
-            var integrityService = new LibraryIntegrityService(trackRepository, fileHasher);
+            var backingTrackRepository = new SqliteBackingTrackRepository(connectionFactory);
+            var integrityService = new LibraryIntegrityService(trackRepository, fileHasher, backingTrackRepository);
+            var backingTrackService = new BackingTrackService(backingTrackRepository, trackRepository);
             var interactionService = new WpfUserInteractionService();
 
             _audioEngine = new NAudioEngine();
             var albumArtService = new TagLibAlbumArtService(Path.Combine(localAppData, "TANKGManager", "covers"));
-            _playerViewModel = new PlayerViewModel(_audioEngine, albumArtService)
+            _playerViewModel = new PlayerViewModel(_audioEngine, albumArtService, backingTrackService)
             {
                 Volume = (float)savedSettings.Volume // volume da última sessão
             };
 
             // Cor de destaque e modo bit-perfect salvos (aplicados antes de abrir a janela)
             var settingsViewModel = new SettingsViewModel(settingsRepository, new WpfThemeService(), _audioEngine);
+            var player = _playerViewModel;
+            settingsViewModel.SettingsApplied += (_, s) => player.DefaultBackingMode = s.BackingStartMode;
             await settingsViewModel.InitializeAsync();
             _settingsRepository = settingsRepository;
             _midiService = new NAudioMidiService();
@@ -84,7 +88,12 @@ public partial class App : Application
                 integrityService,
                 interactionService,
                 _playerViewModel,
-                albumArtService);
+                albumArtService,
+                backingTrackService)
+            {
+                DefaultBackingMode = settingsViewModel.BackingStartMode // marca o menu das setlists
+            };
+            settingsViewModel.SettingsApplied += (_, s) => libraryViewModel.DefaultBackingMode = s.BackingStartMode;
 
             var mainWindow = new MainWindow
             {

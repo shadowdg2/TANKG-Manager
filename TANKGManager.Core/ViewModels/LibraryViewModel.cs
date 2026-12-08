@@ -18,7 +18,9 @@ public sealed class LibraryViewModel : ViewModelBase
     private readonly ILibraryIntegrityService _integrityService;
     private readonly IUserInteractionService _interactionService;
     private readonly IAlbumArtService? _albumArtService;
+    private readonly IBackingTrackService? _backingService;
     private readonly Dictionary<Guid, string?> _albumArtByTrack = [];
+    private IReadOnlyDictionary<Guid, BackingTrack> _backingByTrack = new Dictionary<Guid, BackingTrack>();
     private AlbumGroupViewModel? _selectedAlbum;
 
     private readonly List<Track> _allTracks = [];
@@ -167,6 +169,31 @@ public sealed class LibraryViewModel : ViewModelBase
     public AsyncRelayCommand RemoveTrackFromSetlistCommand { get; }
     public RelayCommand PlayTrackCommand { get; }
 
+    /// <summary>Menu "Backing track...": vincular, trocar ou remover a backing da música.</summary>
+    public AsyncRelayCommand ManageBackingTrackCommand { get; }
+
+    /// <summary>Botão direito na setlist: as backings dela começam em Backing / Original.</summary>
+    public AsyncRelayCommand SetSetlistStartOnBackingCommand { get; }
+    public AsyncRelayCommand SetSetlistStartOnOriginalCommand { get; }
+
+    private AudioSourceMode _defaultBackingMode = AudioSourceMode.Backing;
+    private Guid? _playingSetlistId;
+
+    /// <summary>
+    /// Opção geral das Configurações (como começam as músicas com backing). Usada para marcar o
+    /// menu das setlists que não têm escolha própria.
+    /// </summary>
+    public AudioSourceMode DefaultBackingMode
+    {
+        get => _defaultBackingMode;
+        set
+        {
+            if (!SetProperty(ref _defaultBackingMode, value)) return;
+            foreach (var setlist in Setlists)
+                setlist.DefaultBackingStartMode = value;
+        }
+    }
+
     public LibraryViewModel(
         ITrackRepository trackRepository,
         ISetlistRepository setlistRepository,
@@ -174,7 +201,8 @@ public sealed class LibraryViewModel : ViewModelBase
         ILibraryIntegrityService integrityService,
         IUserInteractionService interactionService,
         PlayerViewModel playerViewModel,
-        IAlbumArtService? albumArtService = null)
+        IAlbumArtService? albumArtService = null,
+        IBackingTrackService? backingService = null)
     {
         _trackRepository = trackRepository ?? throw new ArgumentNullException(nameof(trackRepository));
         _setlistRepository = setlistRepository ?? throw new ArgumentNullException(nameof(setlistRepository));
@@ -183,6 +211,7 @@ public sealed class LibraryViewModel : ViewModelBase
         _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
         PlayerViewModel = playerViewModel ?? throw new ArgumentNullException(nameof(playerViewModel));
         _albumArtService = albumArtService;
+        _backingService = backingService;
 
         SelectAllTracksCommand = new RelayCommand(() =>
         {
@@ -216,7 +245,10 @@ public sealed class LibraryViewModel : ViewModelBase
             var album = p as AlbumGroupViewModel ?? SelectedAlbum;
             var first = album?.Tracks.FirstOrDefault(t => !t.IsOffline);
             if (album is not null && first is not null)
+            {
+                _playingSetlistId = null;
                 _ = PlayerViewModel.PlayTrackAsync(first.Track, album.Tracks.Select(t => t.Track));
+            }
         });
 
         ImportTrackCommand = new AsyncRelayCommand(ImportTrackAsync);
@@ -225,16 +257,24 @@ public sealed class LibraryViewModel : ViewModelBase
         RemoveTrackFromLibraryCommand = new AsyncRelayCommand(p => RemoveTrackFromLibraryAsync(p as TrackItemViewModel));
         AddTrackToSetlistCommand = new AsyncRelayCommand(p => AddTrackToSetlistInteractiveAsync(p as TrackItemViewModel));
         CreateSetlistCommand = new AsyncRelayCommand(CreateSetlistAsync);
-        RenameSetlistCommand = new AsyncRelayCommand(RenameSelectedSetlistAsync, () => SelectedSetlist is not null);
-        DeleteSetlistCommand = new AsyncRelayCommand(DeleteSelectedSetlistAsync, () => SelectedSetlist is not null);
+        // Sem parâmetro (botões da barra lateral) agem na setlist selecionada; com parâmetro
+        // (botão direito), na setlist clicada.
+        RenameSetlistCommand = new AsyncRelayCommand(p => RenameSelectedSetlistAsync(p as SetlistItemViewModel), p => p is SetlistItemViewModel || SelectedSetlist is not null);
+        DeleteSetlistCommand = new AsyncRelayCommand(p => DeleteSelectedSetlistAsync(p as SetlistItemViewModel), p => p is SetlistItemViewModel || SelectedSetlist is not null);
+        SetSetlistStartOnBackingCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Backing));
+        SetSetlistStartOnOriginalCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Original));
         MoveTrackUpInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, -1));
         MoveTrackDownInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, 1));
         RemoveTrackFromSetlistCommand = new AsyncRelayCommand(p => RemoveTrackFromSetlistAsync(p as TrackItemViewModel));
+        ManageBackingTrackCommand = new AsyncRelayCommand(p => ManageBackingTrackAsync(p as TrackItemViewModel));
         PlayTrackCommand = new RelayCommand(p =>
         {
             if (p is TrackItemViewModel item)
             {
-                _ = PlayerViewModel.PlayTrackAsync(item.Track, GetPlaybackContext(item));
+                // Tocando de uma setlist, as backings começam como ela mandar.
+                var setlist = NavigationMode == LibraryNavigationMode.Setlist ? SelectedSetlist : null;
+                _playingSetlistId = setlist?.Id;
+                _ = PlayerViewModel.PlayTrackAsync(item.Track, GetPlaybackContext(item), setlist?.BackingStartMode);
             }
         });
 
@@ -374,6 +414,8 @@ public sealed class LibraryViewModel : ViewModelBase
             await ReloadDataInternalAsync();
             StatusMessage =
                 Loc.T("Status_Integrity", report.TotalTracksChecked, report.TotalOfflineCount, report.MarkedOfflineCount, report.RestoredOnlineCount);
+            if (report.BackingTracksChecked > 0)
+                StatusMessage += " " + Loc.T("Status_IntegrityBacking", report.BackingTracksChecked, report.BackingOfflineCount);
         }
         finally
         {
@@ -444,6 +486,112 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
+    #region Backing tracks
+
+    public async Task ManageBackingTrackAsync(TrackItemViewModel? trackItem)
+    {
+        if (trackItem is null || _backingService is null)
+            return;
+
+        var existing = await _backingService.GetForTrackAsync(trackItem.Id);
+        if (existing is not null)
+        {
+            var action = _interactionService.AskBackingTrackAction(
+                trackItem.Title, Path.GetFileName(existing.FilePath), existing.IsOffline);
+
+            if (action == BackingTrackAction.Remove)
+            {
+                await UnlinkBackingTrackAsync(trackItem.Id, trackItem.Title);
+                return;
+            }
+
+            if (action != BackingTrackAction.ChangeFile)
+                return;
+        }
+
+        var path = _interactionService.PickBackingTrackFile(trackItem.Title);
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        await LinkBackingTrackAsync(trackItem.Id, trackItem.Title, path);
+    }
+
+    /// <summary>Vincula (ou troca/relocaliza) a backing da música e atualiza selo e player.</summary>
+    public async Task LinkBackingTrackAsync(Guid trackId, string trackTitle, string filePath)
+    {
+        if (_backingService is null)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            await _backingService.LinkAsync(trackId, filePath);
+            await RefreshBackingBadgesAsync();
+            await PlayerViewModel.ReloadBackingAsync(trackId);
+            StatusMessage = Loc.T("Status_BackingLinked", trackTitle);
+        }
+        catch (Exception ex) when (ex is UnsupportedAudioFormatException or AudioFileAccessException or EntityNotFoundException or DuplicateEntityException)
+        {
+            StatusMessage = ex.Message;
+            _interactionService.ShowError(Loc.T("Dlg_BackingErrorTitle"), ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Remove o vínculo (o arquivo no disco continua lá).</summary>
+    public async Task UnlinkBackingTrackAsync(Guid trackId, string trackTitle)
+    {
+        if (_backingService is null)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            await _backingService.UnlinkAsync(trackId);
+            await RefreshBackingBadgesAsync();
+            await PlayerViewModel.ReloadBackingAsync(trackId);
+            StatusMessage = Loc.T("Status_BackingRemoved", trackTitle);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RefreshBackingBadgesAsync()
+    {
+        if (_backingService is not null)
+        {
+            try
+            {
+                _backingByTrack = await _backingService.GetAllByTrackAsync();
+            }
+            catch (Exception)
+            {
+                // Selo é só informativo: sem banco, fica como estava.
+            }
+        }
+
+        ApplyBackingBadges();
+    }
+
+    private void ApplyBackingBadges()
+    {
+        var items = DisplayedTracks
+            .Concat(Albums.SelectMany(a => a.Tracks))
+            .Concat(ArtistGroups.SelectMany(g => g.Albums).SelectMany(a => a.Tracks));
+        if (SelectedAlbum is not null)
+            items = items.Concat(SelectedAlbum.Tracks);
+
+        foreach (var item in items)
+            item.ApplyBacking(_backingByTrack.GetValueOrDefault(item.Id));
+    }
+
+    #endregion
+
     public async Task CreateSetlistAsync()
     {
         var name = _interactionService.PromptForText(Loc.T("Dlg_NewSetlistTitle"), Loc.T("Dlg_NewSetlistPrompt"));
@@ -478,16 +626,17 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
-    public async Task RenameSelectedSetlistAsync()
+    public async Task RenameSelectedSetlistAsync(SetlistItemViewModel? setlist = null)
     {
-        if (SelectedSetlist is null)
+        setlist ??= SelectedSetlist;
+        if (setlist is null)
             return;
 
-        var newName = _interactionService.PromptForText(Loc.T("Dlg_RenameSetlistTitle"), Loc.T("Dlg_RenameSetlistPrompt"), SelectedSetlist.Name);
+        var newName = _interactionService.PromptForText(Loc.T("Dlg_RenameSetlistTitle"), Loc.T("Dlg_RenameSetlistPrompt"), setlist.Name);
         if (string.IsNullOrWhiteSpace(newName))
             return;
 
-        await RenameSetlistAsync(SelectedSetlist.Id, newName);
+        await RenameSetlistAsync(setlist.Id, newName);
     }
 
     public async Task RenameSetlistAsync(Guid setlistId, string newName)
@@ -498,9 +647,9 @@ public sealed class LibraryViewModel : ViewModelBase
 
         try
         {
-            var updated = new Setlist(existing.Id, newName, existing.CreatedAt);
+            var updated = existing.WithName(newName); // mantém a escolha de backing da setlist
             await _setlistRepository.UpdateAsync(updated);
-            await ReloadSetlistsAsync(selectSetlistId: existing.Id);
+            await ReloadSetlistsAsync(selectSetlistId: SelectedSetlist?.Id);
             StatusMessage = Loc.T("Status_SetlistRenamed", updated.Name);
         }
         catch (DuplicateEntityException ex)
@@ -515,19 +664,44 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
-    public async Task DeleteSelectedSetlistAsync()
+    public async Task DeleteSelectedSetlistAsync(SetlistItemViewModel? setlist = null)
     {
-        if (SelectedSetlist is null)
+        setlist ??= SelectedSetlist;
+        if (setlist is null)
             return;
 
         var confirmed = _interactionService.Confirm(
             Loc.T("Dlg_DeleteSetlistTitle"),
-            Loc.T("Dlg_DeleteSetlistText", SelectedSetlist.Name));
+            Loc.T("Dlg_DeleteSetlistText", setlist.Name));
 
         if (!confirmed)
             return;
 
-        await DeleteSetlistAsync(SelectedSetlist.Id);
+        await DeleteSetlistAsync(setlist.Id);
+    }
+
+    /// <summary>
+    /// Escolha da setlist: as músicas com backing começam em Original ou Backing (as que têm
+    /// escolha própria no player continuam como estão). Se a setlist estiver tocando, vale a
+    /// partir da próxima música.
+    /// </summary>
+    public async Task SetSetlistBackingStartAsync(SetlistItemViewModel? setlist, AudioSourceMode mode)
+    {
+        if (setlist is null)
+            return;
+
+        var existing = await _setlistRepository.GetByIdAsync(setlist.Id);
+        if (existing is null)
+            return;
+
+        await _setlistRepository.UpdateAsync(existing.WithBackingStartMode(mode));
+        setlist.BackingStartMode = mode;
+
+        if (_playingSetlistId == setlist.Id)
+            PlayerViewModel.QueueBackingStartMode = mode;
+
+        var modeName = Loc.T(mode == AudioSourceMode.Backing ? "Settings_BackingStartBacking" : "Settings_BackingStartOriginal");
+        StatusMessage = Loc.T("Status_SetlistBackingStart", setlist.Name, modeName);
     }
 
     public async Task DeleteSetlistAsync(Guid setlistId)
@@ -709,10 +883,15 @@ public sealed class LibraryViewModel : ViewModelBase
         }
     }
 
-    private TrackItemViewModel CreateTrackItem(Track track) => new(track)
+    private TrackItemViewModel CreateTrackItem(Track track)
     {
-        AlbumArtPath = _albumArtByTrack.GetValueOrDefault(track.Id)
-    };
+        var item = new TrackItemViewModel(track)
+        {
+            AlbumArtPath = _albumArtByTrack.GetValueOrDefault(track.Id)
+        };
+        item.ApplyBacking(_backingByTrack.GetValueOrDefault(track.Id));
+        return item;
+    }
 
     #endregion
 
@@ -739,6 +918,7 @@ public sealed class LibraryViewModel : ViewModelBase
             await LoadSelectedSetlistTracksAsync();
         }
 
+        await RefreshBackingBadgesAsync();
         _ = LoadAlbumArtAsync();
     }
 
@@ -786,7 +966,7 @@ public sealed class LibraryViewModel : ViewModelBase
         Setlists.Clear();
         foreach (var s in list)
         {
-            Setlists.Add(new SetlistItemViewModel(s));
+            Setlists.Add(new SetlistItemViewModel(s, DefaultBackingMode));
         }
 
         if (selectSetlistId.HasValue)

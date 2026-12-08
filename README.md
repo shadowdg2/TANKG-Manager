@@ -28,7 +28,7 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ## 📥 Installation
 
-1. Download `TANK-G-Manager-v1.0.1-win-x64.zip` from the [Releases](../../releases) page.
+1. Download `TANK-G-Manager-v1.0.2-win-x64.zip` from the [Releases](../../releases) page.
 2. Extract the folder to a permanent place, for example `C:\Programs\TANK-G Manager`.
 3. Run `TANKGManager.App.exe`. To create a shortcut, right-click the `.exe` and choose **Show more options → Send to → Desktop (create shortcut)**.
 
@@ -54,6 +54,7 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 ### 3. Setlists
 - Create a setlist in the sidebar and add songs with **right-click → Add to Setlist**.
 - To change the order, **drag the songs** inside the setlist. A colored line shows where the song will land.
+- **Right-click a setlist** to rename or delete it, or to choose whether its songs with a backing track start on the **backing track** or on the **original song**.
 
 ### 4. Player
 - Use previous, play/pause, stop and next. You can click or drag the progress bar.
@@ -73,16 +74,24 @@ The interface is available in **English, Portuguese, Spanish, French and German*
   - **Rehearsal:** shows the markers but sends nothing to the pedal.
   - **Disabled:** just plays the music.
 
-### 7. Settings (⚙)
+### 7. Backing tracks (play without the guitar)
+- Link a version of the song **without guitar** (for example, one downloaded from YouTube) with **right-click → Backing track...**. Accepted formats: MP3, M4A, WAV and FLAC. WEBM/OPUS files must be converted to MP3 first.
+- Songs with a backing track show a **BT** badge. In the player, the **Original | Backing** switch changes the audio instantly, and your choice is saved for that song.
+- Presets and the timeline keep following the **original song's time**, so the markers you already made keep working.
+- **Sync:** if the backing track starts at a different moment, use the **Backing** strip in the timeline: ±10 ms / ±100 ms / ±1 s buttons, **Hear both** to check by ear, and the backing **volume** (up to 150%, for backing tracks that are quieter than the original). Everything is saved per song.
+- **Which one starts playing:** your choice for the song comes first, then the setlist's choice (right-click the setlist), then **Settings → Audio**.
+- With a backing track the output is "Mixed" (not bit-perfect), because both files are mixed together. Removing the link never deletes the file. If you move the file, use **Backing track... → Relocate**: the sync is kept.
+
+### 8. Settings (⚙)
 - **Accent color:** pick a color on the color wheel. The preview is instant; confirm with Save.
 - **Language:** English, Portuguese, Spanish, French or German. The default, "Automatic", follows your Windows language (or English if Windows uses another language). The change applies immediately, without restarting.
 - **Bit-perfect (exclusive mode):** sends audio to the sound card without mixing or resampling, like foobar2000's WASAPI Exclusive output. Other programs are muted while the app plays. If the sound card doesn't accept the file's format, the app falls back to shared mode automatically.
 
-### 8. Remove or locate songs
+### 9. Remove or locate songs
 - Use the **✕** button on a row, or right-click → **Remove from library**, to remove a song. The file on disk is **not deleted**.
 - If you move a file, the song shows up as offline. Use **Locate** to point to its new path without losing its mappings.
 
-### 9. Where is my data?
+### 10. Where is my data?
 - Library, setlists, mappings and settings are stored in `%LocalAppData%\TANKGManager`.
 - To move everything to another PC, copy that folder.
 

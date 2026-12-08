@@ -7,6 +7,12 @@ using TANKGManager.Core.Utils;
 
 namespace TANKGManager.Core.ViewModels;
 
+/// <summary>Uma opção de início das músicas com backing track (Configurações).</summary>
+public sealed record BackingStartOption(AudioSourceMode Mode, string DisplayName)
+{
+    public override string ToString() => DisplayName;
+}
+
 /// <summary>Uma opção da lista de idiomas. Código vazio = seguir o idioma do sistema.</summary>
 public sealed record LanguageOption(string Code, string DisplayName)
 {
@@ -29,6 +35,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _isBitPerfectEnabled;
     private readonly CultureInfo _systemCulture;
     private string _selectedLanguageCode = string.Empty;
+    private AudioSourceMode _backingStartMode = AudioSourceMode.Backing;
 
     private AppSettings _savedSettings = AppSettings.Default;
     private double _hue;
@@ -58,6 +65,9 @@ public sealed class SettingsViewModel : ViewModelBase
 
     /// <summary>Pedido para a janela fechar (após Salvar ou Cancelar).</summary>
     public event EventHandler? CloseRequested;
+
+    /// <summary>Preferências gravadas (ao iniciar e a cada Salvar), para o app aplicar o que não é do tema.</summary>
+    public event EventHandler<AppSettings>? SettingsApplied;
 
     public SettingsViewModel(
         IAppSettingsRepository settingsRepository,
@@ -154,13 +164,35 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Opções de início das músicas com backing track: Backing ou Original.</summary>
+    public IReadOnlyList<BackingStartOption> BackingStartOptions =>
+    [
+        new(AudioSourceMode.Backing, Loc.T("Settings_BackingStartBacking")),
+        new(AudioSourceMode.Original, Loc.T("Settings_BackingStartOriginal"))
+    ];
+
+    /// <summary>
+    /// Como começam as músicas com backing quando o usuário não escolheu nada nelas.
+    /// Trocar a chave numa música grava a escolha só para ela. Vale ao clicar em Salvar.
+    /// </summary>
+    public AudioSourceMode BackingStartMode
+    {
+        get => _backingStartMode;
+        set
+        {
+            if (SetProperty(ref _backingStartMode, value))
+                OnPropertyChanged(nameof(HasUnsavedChanges));
+        }
+    }
+
     private static string ToCode(string? language) => language ?? string.Empty;
     private static string? FromCode(string code) => string.IsNullOrEmpty(code) ? null : code;
 
     public bool HasUnsavedChanges =>
         !string.Equals(AccentHex, _savedSettings.AccentColorHex, StringComparison.OrdinalIgnoreCase) ||
         IsBitPerfectEnabled != _savedSettings.ExclusiveMode ||
-        SelectedLanguageCode != ToCode(_savedSettings.Language);
+        SelectedLanguageCode != ToCode(_savedSettings.Language) ||
+        BackingStartMode != _savedSettings.BackingStartMode;
 
     public string StatusMessage
     {
@@ -180,8 +212,10 @@ public sealed class SettingsViewModel : ViewModelBase
         SetFromHex(_savedSettings.AccentColorHex);
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
+        BackingStartMode = _savedSettings.BackingStartMode;
         if (_audioEngine is not null) _audioEngine.ExclusiveMode = _savedSettings.ExclusiveMode;
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        SettingsApplied?.Invoke(this, _savedSettings);
     }
 
     /// <summary>Define a cor a partir de um código hexadecimal (atualiza roda, brilho e texto).</summary>
@@ -237,12 +271,15 @@ public sealed class SettingsViewModel : ViewModelBase
             var accent = AccentHex;
             var exclusive = IsBitPerfectEnabled;
             var language = FromCode(SelectedLanguageCode);
+            var backingStart = BackingStartMode;
             _savedSettings = await _settingsRepository.UpdateAsync(s => s with
             {
                 AccentColorHex = accent,
                 ExclusiveMode = exclusive,
-                Language = language
+                Language = language,
+                BackingStartMode = backingStart
             });
+            SettingsApplied?.Invoke(this, _savedSettings);
             if (_audioEngine is not null) _audioEngine.ExclusiveMode = exclusive;
             Loc.SetLanguage(Loc.ResolveLanguage(language, _systemCulture));
             OnPropertyChanged(nameof(HasUnsavedChanges));
@@ -270,5 +307,6 @@ public sealed class SettingsViewModel : ViewModelBase
             SetFromHex(_savedSettings.AccentColorHex);
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
+        BackingStartMode = _savedSettings.BackingStartMode;
     }
 }

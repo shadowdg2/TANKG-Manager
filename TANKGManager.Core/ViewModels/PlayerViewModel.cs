@@ -32,6 +32,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private float _volumeLevel;
     private string? _outputDescription;
     private readonly IAlbumArtService? _albumArtService;
+    private readonly IBackingTrackService? _backingService;
+    private readonly SemaphoreSlim _backingSaveGate = new(1, 1);
+    private BackingTrack? _currentBacking;
+    private bool _listenToBoth;
+    private bool _backingSavePending;
     private bool _disposed;
 
     public ObservableCollection<AudioOutputDevice> OutputDevices { get; } = [];
@@ -175,10 +180,21 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     public RelayCommand CommitSeekCommand { get; }
     public RelayCommand RefreshOutputDevicesCommand { get; }
 
-    public PlayerViewModel(IAudioEngine audioEngine, IAlbumArtService? albumArtService = null)
+    /// <summary>Chave "Original | Backing": parâmetro "Original" ou "Backing".</summary>
+    public RelayCommand SelectAudioSourceCommand { get; }
+
+    /// <summary>Ajuste fino do offset da backing; parâmetro em ms (ex.: "-100", "10").</summary>
+    public RelayCommand NudgeBackingOffsetCommand { get; }
+
+    /// <summary>Volta o offset da backing para zero.</summary>
+    public RelayCommand ResetBackingOffsetCommand { get; }
+    public RelayCommand ResetBackingVolumeCommand { get; }
+
+    public PlayerViewModel(IAudioEngine audioEngine, IAlbumArtService? albumArtService = null, IBackingTrackService? backingService = null)
     {
         _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
         _albumArtService = albumArtService;
+        _backingService = backingService;
         _volumeLevel = (float)VolumeMath.GainToPosition(_audioEngine.Volume);
 
         PlayPauseCommand = new AsyncRelayCommand(PlayPauseAsync);
@@ -197,6 +213,18 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             }
         });
         RefreshOutputDevicesCommand = new RelayCommand(RefreshOutputDevices);
+        SelectAudioSourceCommand = new RelayCommand(p =>
+        {
+            if (Enum.TryParse<AudioSourceMode>(p?.ToString(), ignoreCase: true, out var mode))
+                IsBackingSelected = mode == AudioSourceMode.Backing;
+        });
+        NudgeBackingOffsetCommand = new RelayCommand(p =>
+        {
+            if (long.TryParse(p?.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var delta))
+                NudgeBackingOffset(delta);
+        });
+        ResetBackingOffsetCommand = new RelayCommand(() => BackingOffsetMs = 0);
+        ResetBackingVolumeCommand = new RelayCommand(() => BackingVolume = 1f);
 
         _audioEngine.TrackEnded += OnAudioEngineTrackEnded;
         _audioEngine.PlaybackError += OnAudioEnginePlaybackError;
@@ -205,6 +233,229 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         // O método será chamado explicitamente pela UI se necessário.
     }
 
+
+    #region Backing track
+
+    /// <summary>Backing track mixada na música atual (null = só a original).</summary>
+    public BackingTrack? CurrentBacking
+    {
+        get => _currentBacking;
+        private set
+        {
+            if (!SetProperty(ref _currentBacking, value)) return;
+            OnPropertyChanged(nameof(HasBacking));
+            OnPropertyChanged(nameof(IsBackingSelected));
+            OnPropertyChanged(nameof(IsOriginalSelected));
+            OnPropertyChanged(nameof(BackingOffsetMs));
+            OnPropertyChanged(nameof(BackingOffsetDisplay));
+            OnPropertyChanged(nameof(BackingFileName));
+            OnPropertyChanged(nameof(BackingVolume));
+            OnPropertyChanged(nameof(BackingVolumePercent));
+        }
+    }
+
+    /// <summary>
+    /// Como começam as músicas com backing em que o usuário ainda não escolheu Original/Backing
+    /// (Configurações). Vale a partir da próxima música carregada.
+    /// </summary>
+    public AudioSourceMode DefaultBackingMode { get; set; } = AudioSourceMode.Backing;
+
+    /// <summary>
+    /// Escolha da setlist que está tocando (nula = segue <see cref="DefaultBackingMode"/>).
+    /// Vale para todas as músicas dessa fila, inclusive em Próxima/Anterior.
+    /// </summary>
+    public AudioSourceMode? QueueBackingStartMode { get; set; }
+
+    /// <summary>Fim da barra de volume da backing (1,5 = 150%).</summary>
+    public float BackingVolumeMaximum => BackingTrack.MaxVolume;
+
+    /// <summary>
+    /// Volume da backing (posição da barra, 0..1,5). De 0 a 100% usa a mesma curva perceptual do
+    /// volume geral; de 100% a 150% é um reforço linear (150% = 1,5× a amplitude, cerca de +3,5 dB),
+    /// para backings que vieram mais baixas que a mix original. Salvo na música.
+    /// </summary>
+    public float BackingVolume
+    {
+        get => CurrentBacking is null ? 1f : BackingGainToPosition(CurrentBacking.Volume);
+        set
+        {
+            if (CurrentBacking is null) return;
+
+            var gain = BackingPositionToGain(value);
+            if (Math.Abs(gain - CurrentBacking.Volume) <= 0.0001f) return;
+
+            _audioEngine.BackingVolume = gain;
+            UpdateBacking(CurrentBacking.WithVolume(gain));
+        }
+    }
+
+    public int BackingVolumePercent => (int)Math.Round(BackingVolume * 100);
+
+    public static float BackingPositionToGain(float position)
+    {
+        if (float.IsNaN(position) || position <= 0f) return 0f;
+        if (position <= 1f) return VolumeMath.PositionToGain(position);
+        return Math.Min(position, BackingTrack.MaxVolume); // reforço: posição = ganho
+    }
+
+    public static float BackingGainToPosition(float gain) =>
+        gain > 1f ? Math.Min(gain, BackingTrack.MaxVolume) : (float)VolumeMath.GainToPosition(gain);
+
+    public bool HasBacking => CurrentBacking is not null;
+
+    /// <summary>Nome do arquivo da backing (para a faixa da timeline).</summary>
+    public string BackingFileName => CurrentBacking is null ? string.Empty : Path.GetFileName(CurrentBacking.FilePath);
+
+    /// <summary>
+    /// Chave "Original | Backing". Troca instantânea (só volume de cada canal) e a escolha
+    /// fica salva na música.
+    /// </summary>
+    public bool IsBackingSelected
+    {
+        get => CurrentBacking?.PreferredMode == AudioSourceMode.Backing;
+        set
+        {
+            if (CurrentBacking is null || IsBackingSelected == value) return;
+
+            var mode = value ? AudioSourceMode.Backing : AudioSourceMode.Original;
+            _audioEngine.ActiveSource = mode;
+            UpdateBacking(CurrentBacking.WithPreferredMode(mode));
+        }
+    }
+
+    public bool IsOriginalSelected => HasBacking && !IsBackingSelected;
+
+    /// <summary>Toca original e backing juntas, para conferir o alinhamento (não é salvo).</summary>
+    public bool ListenToBoth
+    {
+        get => _listenToBoth;
+        set
+        {
+            if (!SetProperty(ref _listenToBoth, value)) return;
+            _audioEngine.ListenToBoth = value;
+        }
+    }
+
+    /// <summary>Offset da backing em ms: ela toca em (tempo da original + offset). Salvo na música.</summary>
+    public long BackingOffsetMs
+    {
+        get => CurrentBacking?.OffsetMs ?? 0;
+        set
+        {
+            if (CurrentBacking is null) return;
+
+            var clamped = Math.Clamp(value, -BackingTrack.MaxAbsOffsetMs, BackingTrack.MaxAbsOffsetMs);
+            if (clamped == CurrentBacking.OffsetMs) return;
+
+            _audioEngine.BackingOffsetMs = clamped;
+            UpdateBacking(CurrentBacking.WithOffset(clamped));
+        }
+    }
+
+    /// <summary>Offset formatado com sinal, ex.: "+1,250 s" / "−0,080 s".</summary>
+    public string BackingOffsetDisplay => FormatOffset(BackingOffsetMs);
+
+    public void NudgeBackingOffset(long deltaMs) => BackingOffsetMs += deltaMs;
+
+    /// <summary>
+    /// Depois de vincular, trocar ou remover a backing de uma música: se ela é a que está
+    /// tocando, aplica a mudança na hora (mantendo a posição e o play).
+    /// </summary>
+    public async Task ReloadBackingAsync(Guid trackId)
+    {
+        if (CurrentTrack is null || CurrentTrack.Id != trackId)
+            return;
+
+        var problem = await AttachBackingForAsync(CurrentTrack);
+        if (problem is not null)
+            StatusMessage = problem;
+    }
+
+    public static string FormatOffset(long offsetMs)
+    {
+        var sign = offsetMs > 0 ? "+" : offsetMs < 0 ? "−" : "";
+        var seconds = Math.Abs(offsetMs) / 1000.0;
+        return sign + seconds.ToString("0.000", Loc.Culture) + " s";
+    }
+
+    /// <summary>
+    /// Procura a backing da música e a coloca no motor. Sem backing (ou com erro), toca só a original.
+    /// Devolve uma mensagem quando a backing existe mas não pôde ser usada.
+    /// </summary>
+    private async Task<string?> AttachBackingForAsync(Track track)
+    {
+        ListenToBoth = false;
+        if (_backingService is null)
+            return null;
+
+        BackingTrack? backing;
+        try
+        {
+            backing = await _backingService.GetForTrackAsync(track.Id);
+        }
+        catch (Exception)
+        {
+            backing = null; // banco indisponível: segue com a original
+        }
+
+        if (backing is null)
+        {
+            if (_audioEngine.HasBacking) _audioEngine.DetachBacking();
+            CurrentBacking = null;
+            return null;
+        }
+
+        try
+        {
+            // Sem escolha própria na música, começa no modo das Configurações.
+            // Prioridade: escolha da música > escolha da setlist > Configurações.
+            var playback = backing.ForPlayback(QueueBackingStartMode ?? DefaultBackingMode);
+            await _audioEngine.AttachBackingAsync(playback);
+            CurrentBacking = playback;
+            return null;
+        }
+        catch (Exception ex)
+        {
+            if (_audioEngine.HasBacking) _audioEngine.DetachBacking();
+            CurrentBacking = null;
+            return Loc.T("Player_BackingUnavailable", ex.Message);
+        }
+    }
+
+    private void UpdateBacking(BackingTrack updated)
+    {
+        CurrentBacking = updated;
+        _ = PersistBackingAsync();
+    }
+
+    /// <summary>
+    /// Salva a versão mais recente, uma gravação por vez. Enquanto uma gravação espera a vez,
+    /// novos pedidos não criam outra (arrastar a barra de volume não gera dezenas de gravações):
+    /// a que está esperando já vai gravar o valor mais novo.
+    /// </summary>
+    private async Task PersistBackingAsync()
+    {
+        if (_backingService is null || _backingSavePending) return;
+
+        _backingSavePending = true;
+        await _backingSaveGate.WaitAsync();
+        _backingSavePending = false;
+        try
+        {
+            if (CurrentBacking is { } latest)
+                await _backingService.SaveAsync(latest);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = Loc.T("Player_BackingSaveFailed", ex.Message);
+        }
+        finally
+        {
+            _backingSaveGate.Release();
+        }
+    }
+
+    #endregion
 
     public void RefreshOutputDevices()
     {
@@ -227,7 +478,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(SelectedOutputDevice));
     }
 
-    public async Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null)
+    /// <param name="backingStartMode">
+    /// Só quando <paramref name="contextQueue"/> é uma nova fila: como começam as backings dela
+    /// (escolha da setlist). Nulo = segue as Configurações.
+    /// </param>
+    public async Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null, AudioSourceMode? backingStartMode = null)
     {
         ArgumentNullException.ThrowIfNull(track);
 
@@ -239,13 +494,20 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         if (contextQueue is not null)
         {
-            _queue.Clear();
-            _queue.AddRange(contextQueue);
+            // Próxima/Anterior passam a própria fila: a escolha da setlist continua valendo.
+            if (!ReferenceEquals(contextQueue, _queue))
+            {
+                var newQueue = contextQueue.ToList();
+                _queue.Clear();
+                _queue.AddRange(newQueue);
+                QueueBackingStartMode = backingStartMode;
+            }
         }
         else if (_queue.Count == 0 || !_queue.Any(t => t.Id == track.Id))
         {
             _queue.Clear();
             _queue.Add(track);
+            QueueBackingStartMode = null;
         }
 
         _currentQueueIndex = _queue.FindIndex(t => t.Id == track.Id);
@@ -257,13 +519,17 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             TotalDurationMs = _audioEngine.TotalDurationMs;
             CurrentPositionMs = 0;
 
+            // A backing entra antes do Play: começa a tocar já mixada, sem recriar a saída.
+            var backingProblem = await AttachBackingForAsync(track);
+
             _audioEngine.Play();
             IsPlaying = _audioEngine.State == PlaybackState.Playing;
-            StatusMessage = Loc.T("Player_PlayingWithArtist", track.Title, track.Artist);
+            StatusMessage = backingProblem ?? Loc.T("Player_PlayingWithArtist", track.Title, track.Artist);
         }
         catch (Exception ex)
         {
             IsPlaying = false;
+            CurrentBacking = null;
             StatusMessage = Loc.T("Player_PlayFailed", track.Title, ex.Message);
         }
     }

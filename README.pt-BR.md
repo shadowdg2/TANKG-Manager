@@ -24,7 +24,7 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ## 📥 Instalação (usuário final)
 
-1. Baixe o arquivo `TANK-G-Manager-v1.0.1-win-x64.zip` na página de [Releases](../../releases).
+1. Baixe o arquivo `TANK-G-Manager-v1.0.2-win-x64.zip` na página de [Releases](../../releases).
 2. Extraia a pasta em um lugar definitivo, por exemplo `C:\Programas\TANK-G Manager`.
 3. Abra `TANKGManager.App.exe`. Para criar um atalho, clique com o botão direito no `.exe` e escolha **Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)**.
 
@@ -50,6 +50,7 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 ### 3. Setlists
 - Crie uma setlist na barra lateral e adicione músicas a ela pelo **menu do botão direito → Adicionar à Setlist**.
 - Para mudar a ordem, **arraste as músicas** dentro da setlist. Uma linha colorida mostra onde a música vai cair.
+- **Clique com o botão direito numa setlist** para renomear, excluir ou escolher se as músicas com backing track começam na **backing** ou na **música original**.
 
 ### 4. Player
 - Use os controles de anterior, play/pause, parar e próxima. A barra de progresso aceita clique e arraste.
@@ -69,16 +70,24 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
   - **Ensaio:** mostra os marcadores, mas não envia nada para a pedaleira.
   - **Desativado:** só toca a música.
 
-### 7. Configurações (⚙)
+### 7. Backing tracks (tocar sem a guitarra)
+- Vincule uma versão da música **sem guitarra** (por exemplo, baixada do YouTube) pelo **botão direito → Backing track...**. Formatos aceitos: MP3, M4A, WAV e FLAC. Arquivos WEBM/OPUS precisam ser convertidos para MP3 antes.
+- Músicas com backing mostram o selo **BT**. No player, a chave **Original | Backing** troca o áudio na hora, e a escolha fica salva naquela música.
+- Os presets e a linha do tempo continuam seguindo o **tempo da música original**, então os marcadores que você já fez continuam valendo.
+- **Sincronizar:** se a backing começa em outro momento, use a faixa **Backing** na linha do tempo: botões ±10 ms / ±100 ms / ±1 s, **Ouvir as duas** para conferir de ouvido e o **volume** da backing (até 150%, para backings mais baixas que a original). Tudo fica salvo por música.
+- **Qual começa tocando:** vale primeiro a sua escolha na música, depois a da setlist (botão direito na setlist) e, por fim, **Configurações → Áudio**.
+- Com backing, a saída fica "Mixado" (não bit-perfect), porque os dois arquivos são misturados. Remover o vínculo nunca apaga o arquivo. Se você mover o arquivo, use **Backing track... → Relocalizar**: a sincronização é mantida.
+
+### 8. Configurações (⚙)
 - **Cor de destaque:** escolha a cor na roda de cores. A pré-visualização é imediata e você confirma em Salvar.
 - **Idioma:** português, inglês, espanhol, francês ou alemão. O padrão, "Automático", segue o idioma do Windows (ou inglês, se o Windows estiver em outro idioma). A troca vale na hora, sem reiniciar.
 - **Bit-perfect (modo exclusivo):** envia o áudio à placa sem mixagem nem reamostragem, como o WASAPI Exclusive do foobar2000. Outros programas ficam sem som enquanto o app toca. Se a placa não aceitar o formato, o app volta sozinho ao modo compartilhado.
 
-### 8. Remover ou relocalizar músicas
+### 9. Remover ou relocalizar músicas
 - Use o botão **✕** da linha, ou o botão direito → **Remover**, para tirar a música da biblioteca. O arquivo no disco **não é apagado**.
 - Se você mover um arquivo de lugar, a música aparece como offline. Use **Relocalizar** para apontar o novo caminho, sem perder os mapeamentos.
 
-### 9. Onde ficam meus dados
+### 10. Onde ficam meus dados
 - Biblioteca, setlists, mapeamentos e configurações ficam em `%LocalAppData%\TANKGManager`.
 - Para levar tudo para outro PC, copie essa pasta.
 

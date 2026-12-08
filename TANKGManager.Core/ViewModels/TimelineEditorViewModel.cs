@@ -183,6 +183,9 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     /// <summary>Posição atual do Master Clock (para desenhar o playhead).</summary>
     public long PositionMs => _playerViewModel.CurrentPositionMs;
 
+    /// <summary>Player atual: a faixa "Backing" da timeline usa o offset e a chave dele.</summary>
+    public PlayerViewModel Player => _playerViewModel;
+
     /// <summary>
     /// Duração total usada pela régua. Usa a duração do motor de áudio;
     /// se ainda não houver áudio carregado, cai para a duração gravada na biblioteca.

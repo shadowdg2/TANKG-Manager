@@ -1,4 +1,5 @@
 using TANKGManager.Core.Exceptions;
+using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Infrastructure.Import;
 using TANKGManager.Infrastructure.Library;
@@ -205,6 +206,157 @@ public sealed class LibraryIntegrityServiceTests : IDisposable
             Assert.Null(await trackRepo.GetByIdAsync(track.Id));
             Assert.Empty(await setlistRepo.GetTracksAsync(setlist.Id));
             Assert.True(File.Exists(wavPath));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task VerifyLibraryAsync_AlsoChecksBackingTracks()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var songPath = Path.Combine(_tempDir, "Song.wav");
+            var btPath = Path.Combine(_tempDir, "Song (no guitar).wav");
+            var btHidden = Path.Combine(_tempDir, "Song (no guitar).bak");
+            TestWavGenerator.CreateSilentWav(songPath, durationMs: 300);
+            TestWavGenerator.CreateSilentWav(btPath, durationMs: 300);
+
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var backingRepo = new SqliteBackingTrackRepository(db.ConnectionFactory);
+            var importService = new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), new Sha256FileHasher());
+            var integrityService = new LibraryIntegrityService(trackRepo, new Sha256FileHasher(), backingRepo);
+
+            var track = await importService.ImportTrackAsync(songPath);
+            var backing = await backingRepo.AddAsync(BackingTrack.CreateNew(track.Id, btPath, DateTimeOffset.UtcNow));
+
+            File.Move(btPath, btHidden);
+            var first = await integrityService.VerifyLibraryAsync();
+            Assert.Equal(1, first.TotalTracksChecked);
+            Assert.Equal(0, first.TotalOfflineCount); // a música original continua no lugar
+            Assert.Equal(1, first.BackingTracksChecked);
+            Assert.Equal(1, first.BackingMarkedOfflineCount);
+            Assert.Equal(1, first.BackingOfflineCount);
+            Assert.True((await backingRepo.GetByIdAsync(backing.Id))!.IsOffline);
+
+            File.Move(btHidden, btPath);
+            var second = await integrityService.VerifyLibraryAsync();
+            Assert.Equal(1, second.BackingRestoredOnlineCount);
+            Assert.Equal(0, second.BackingOfflineCount);
+            Assert.False((await backingRepo.GetByIdAsync(backing.Id))!.IsOffline);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RelinkBackingTrackAsync_KeepsOffsetVolumeAndMode_AndValidatesFormat()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var songPath = Path.Combine(_tempDir, "Tune.wav");
+            var newBtPath = Path.Combine(_tempDir, "Nova pasta", "Tune BT.m4a");
+            var webm = Path.Combine(_tempDir, "Tune.webm");
+            var txt = Path.Combine(_tempDir, "Tune.txt");
+            TestWavGenerator.CreateSilentWav(songPath, durationMs: 300);
+            Directory.CreateDirectory(Path.GetDirectoryName(newBtPath)!);
+            await File.WriteAllTextAsync(newBtPath, "m4a"); // a validação só olha existência e extensão
+            await File.WriteAllTextAsync(webm, "webm");
+            await File.WriteAllTextAsync(txt, "txt");
+
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var backingRepo = new SqliteBackingTrackRepository(db.ConnectionFactory);
+            var importService = new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), new Sha256FileHasher());
+            var integrityService = new LibraryIntegrityService(trackRepo, new Sha256FileHasher(), backingRepo);
+
+            var track = await importService.ImportTrackAsync(songPath);
+            var backing = await backingRepo.AddAsync(
+                new BackingTrack(Guid.NewGuid(), track.Id, Path.Combine(_tempDir, "sumiu.mp3"), -2_340, 0.6f,
+                    AudioSourceMode.Original, isOffline: true, DateTimeOffset.UtcNow));
+
+            var webmError = await Assert.ThrowsAsync<UnsupportedAudioFormatException>(
+                () => integrityService.RelinkBackingTrackAsync(backing.Id, webm));
+            Assert.Equal(Loc.T("Err_BackingNeedsConversion", ".webm"), webmError.Message);
+
+            var txtError = await Assert.ThrowsAsync<UnsupportedAudioFormatException>(
+                () => integrityService.RelinkBackingTrackAsync(backing.Id, txt));
+            Assert.Equal(Loc.T("Err_BackingExtensionNotSupported", ".txt"), txtError.Message);
+
+            await Assert.ThrowsAsync<AudioFileAccessException>(
+                () => integrityService.RelinkBackingTrackAsync(backing.Id, Path.Combine(_tempDir, "nao-existe.mp3")));
+            await Assert.ThrowsAsync<EntityNotFoundException>(
+                () => integrityService.RelinkBackingTrackAsync(Guid.NewGuid(), newBtPath));
+
+            var relinked = await integrityService.RelinkBackingTrackAsync(backing.Id, newBtPath);
+
+            var loaded = (await backingRepo.GetByIdAsync(backing.Id))!;
+            Assert.Equal(relinked.FilePath, loaded.FilePath);
+            Assert.Equal(Path.GetFullPath(newBtPath), loaded.FilePath);
+            Assert.Equal(-2_340, loaded.OffsetMs);
+            Assert.Equal(0.6f, loaded.Volume);
+            Assert.Equal(AudioSourceMode.Original, loaded.PreferredMode);
+            Assert.False(loaded.IsOffline);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RemoveTrackAsync_RemovesBackingLink_ButKeepsBothFilesOnDisk()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var songPath = Path.Combine(_tempDir, "Keep.wav");
+            var btPath = Path.Combine(_tempDir, "Keep BT.wav");
+            TestWavGenerator.CreateSilentWav(songPath, durationMs: 300);
+            TestWavGenerator.CreateSilentWav(btPath, durationMs: 300);
+
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var backingRepo = new SqliteBackingTrackRepository(db.ConnectionFactory);
+            var importService = new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), new Sha256FileHasher());
+            var integrityService = new LibraryIntegrityService(trackRepo, new Sha256FileHasher(), backingRepo);
+
+            var track = await importService.ImportTrackAsync(songPath);
+            var backing = await backingRepo.AddAsync(BackingTrack.CreateNew(track.Id, btPath, DateTimeOffset.UtcNow));
+
+            await integrityService.RemoveTrackAsync(track.Id);
+
+            Assert.Null(await backingRepo.GetByIdAsync(backing.Id));
+            Assert.True(File.Exists(songPath));
+            Assert.True(File.Exists(btPath));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ServiceWithoutBackingRepository_KeepsOldBehavior()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var integrityService = new LibraryIntegrityService(trackRepo, new Sha256FileHasher());
+
+            var report = await integrityService.VerifyLibraryAsync();
+            Assert.Equal(0, report.BackingTracksChecked);
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => integrityService.RelinkBackingTrackAsync(Guid.NewGuid(), "x.mp3"));
         }
         finally
         {

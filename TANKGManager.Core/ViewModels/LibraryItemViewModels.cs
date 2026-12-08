@@ -18,6 +18,8 @@ public enum LibraryNavigationMode
 public sealed class TrackItemViewModel : ViewModelBase
 {
     private string? _albumArtPath;
+    private bool _hasBacking;
+    private bool _isBackingOffline;
 
     public Guid Id { get; }
     public string FilePath { get; }
@@ -36,6 +38,37 @@ public sealed class TrackItemViewModel : ViewModelBase
     {
         get => _albumArtPath;
         set => SetProperty(ref _albumArtPath, value);
+    }
+
+    /// <summary>A música tem backing track vinculada (selo "BT").</summary>
+    public bool HasBacking
+    {
+        get => _hasBacking;
+        set
+        {
+            if (SetProperty(ref _hasBacking, value))
+                OnPropertyChanged(nameof(BackingToolTip));
+        }
+    }
+
+    /// <summary>O arquivo da backing sumiu do disco (selo "BT" em vermelho).</summary>
+    public bool IsBackingOffline
+    {
+        get => _isBackingOffline;
+        set
+        {
+            if (SetProperty(ref _isBackingOffline, value))
+                OnPropertyChanged(nameof(BackingToolTip));
+        }
+    }
+
+    public string BackingToolTip => IsBackingOffline ? Loc.T("Tip_BackingBadgeOffline") : Loc.T("Tip_BackingBadge");
+
+    /// <summary>Atualiza o selo "BT" a partir da backing da música (null = sem backing).</summary>
+    public void ApplyBacking(BackingTrack? backing)
+    {
+        HasBacking = backing is not null;
+        IsBackingOffline = backing?.IsOffline == true;
     }
 
     public TrackItemViewModel(Track track)
@@ -120,17 +153,57 @@ public sealed class ArtistGroupViewModel
     }
 }
 
-public sealed class SetlistItemViewModel
+public sealed class SetlistItemViewModel : ViewModelBase
 {
+    private AudioSourceMode? _backingStartMode;
+    private AudioSourceMode _defaultBackingStartMode;
+
     public Guid Id { get; }
     public string Name { get; }
     public DateTimeOffset CreatedAt { get; }
 
-    public SetlistItemViewModel(Setlist setlist)
+    public SetlistItemViewModel(Setlist setlist, AudioSourceMode defaultBackingStartMode = AudioSourceMode.Backing)
     {
         ArgumentNullException.ThrowIfNull(setlist);
         Id = setlist.Id;
         Name = setlist.Name;
         CreatedAt = setlist.CreatedAt;
+        _backingStartMode = setlist.BackingStartMode;
+        _defaultBackingStartMode = defaultBackingStartMode;
+    }
+
+    /// <summary>Escolha própria da setlist (nula = segue as Configurações).</summary>
+    public AudioSourceMode? BackingStartMode
+    {
+        get => _backingStartMode;
+        set
+        {
+            if (SetProperty(ref _backingStartMode, value))
+                RaiseEffectiveChanged();
+        }
+    }
+
+    /// <summary>Opção geral das Configurações, usada quando a setlist não tem escolha própria.</summary>
+    public AudioSourceMode DefaultBackingStartMode
+    {
+        get => _defaultBackingStartMode;
+        set
+        {
+            if (SetProperty(ref _defaultBackingStartMode, value))
+                RaiseEffectiveChanged();
+        }
+    }
+
+    public AudioSourceMode EffectiveBackingStartMode => BackingStartMode ?? DefaultBackingStartMode;
+
+    /// <summary>Marcas do menu de botão direito.</summary>
+    public bool StartsOnBacking => EffectiveBackingStartMode == AudioSourceMode.Backing;
+    public bool StartsOnOriginal => EffectiveBackingStartMode == AudioSourceMode.Original;
+
+    private void RaiseEffectiveChanged()
+    {
+        OnPropertyChanged(nameof(EffectiveBackingStartMode));
+        OnPropertyChanged(nameof(StartsOnBacking));
+        OnPropertyChanged(nameof(StartsOnOriginal));
     }
 }

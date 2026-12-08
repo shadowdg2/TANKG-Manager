@@ -65,6 +65,10 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="360" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
             <!-- ===================== Trilha (régua + waveform + marcadores + playhead) ===================== -->
             <Grid Grid.Column="0" VerticalAlignment="Top">
@@ -261,6 +265,54 @@
 
                     <TextBlock Text="{Binding StatusMessage}" Foreground="#8A8A8A" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
                 </StackPanel>
+            </Border>
+
+            <!-- ===================== Faixa Backing: só em músicas com backing track =====================
+                 A timeline e o MIDI seguem a música original; aqui se ajusta quando a backing entra. -->
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Padding="12,6"
+                    Background="#141414" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4"
+                    DataContext="{Binding Player}"
+                    Visibility="{Binding HasBacking, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Left" Text="{l:Tr Timeline_Backing}" Foreground="{DynamicResource AccentBrush}"
+                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                ToolTip="{l:Tr Tip_BackingOffset}">
+                        <TextBlock Text="{l:Tr Timeline_BackingOffset}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding BackingOffsetDisplay}" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold"
+                                   FontFamily="Consolas" MinWidth="72" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Button Content="−1s"  Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="-1000" Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="−100" Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="-100"  Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="−10"  Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="-10"   Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="+10"  Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="10"    Style="{StaticResource NudgeButtonStyle}" Margin="6,0,4,0" />
+                        <Button Content="+100" Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="100"   Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="+1s"  Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="1000"  Style="{StaticResource NudgeButtonStyle}" />
+                        <Button Content="{l:Tr Timeline_BackingReset}" Command="{Binding ResetBackingOffsetCommand}" Style="{StaticResource NudgeButtonStyle}" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <!-- Volume próprio da backing (salvo na música) -->
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
+                                ToolTip="{l:Tr Tip_BackingVolume}">
+                        <TextBlock Text="{l:Tr Timeline_BackingVolume}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <!-- 0..150%: acima de 100% é reforço, para backings mais baixas que a mix original -->
+                        <Slider Minimum="0" Maximum="{Binding BackingVolumeMaximum, Mode=OneTime}" Value="{Binding BackingVolume}" Width="110" VerticalAlignment="Center"
+                                Style="{StaticResource SpotifySliderStyle}" />
+                        <TextBlock Text="{Binding BackingVolumePercent, StringFormat={}{0}%}" Foreground="#B3B3B3" FontSize="11"
+                                   Width="34" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        <Button Content="100%" Command="{Binding ResetBackingVolumeCommand}" Style="{StaticResource NudgeButtonStyle}"
+                                ToolTip="{l:Tr Tip_BackingVolumeReset}" />
+                    </StackPanel>
+
+                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding ListenToBoth}" Foreground="#FFFFFF" Cursor="Hand"
+                              VerticalAlignment="Center" Margin="16,0,0,0" ToolTip="{l:Tr Tip_ListenToBoth}">
+                        <TextBlock Text="{l:Tr Timeline_ListenToBoth}" FontSize="11" />
+                    </CheckBox>
+
+                    <TextBlock Text="{Binding BackingFileName}" ToolTip="{Binding CurrentBacking.FilePath}"
+                               Foreground="#6A6A6A" FontSize="11" TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

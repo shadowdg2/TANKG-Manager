@@ -10,12 +10,17 @@ namespace TANKGManager.Core.Models;
 /// <param name="MidiDeviceName">Última interface MIDI conectada (reconectada ao abrir o app).</param>
 /// <param name="ExclusiveMode">Reprodução bit-perfect (WASAPI exclusivo).</param>
 /// <param name="Language">Idioma escolhido ("pt", "en"...). Nulo = idioma do sistema.</param>
+/// <param name="BackingStartMode">
+/// Como começam as músicas com backing track (biblioteca e setlists) quando o usuário ainda não
+/// escolheu Original/Backing naquela música.
+/// </param>
 public sealed record AppSettings(
     string AccentColorHex,
     double Volume = 1.0,
     string? MidiDeviceName = null,
     bool ExclusiveMode = false,
-    string? Language = null)
+    string? Language = null,
+    AudioSourceMode BackingStartMode = AudioSourceMode.Backing)
 {
     public static AppSettings Default { get; } = new(ColorMath.DefaultAccentHex);
 }

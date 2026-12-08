@@ -9,15 +9,28 @@ public sealed class Setlist
     public string Name { get; }
     public DateTimeOffset CreatedAt { get; }
 
-    public Setlist(Guid id, string name, DateTimeOffset createdAt)
+    /// <summary>
+    /// Como começam, nesta setlist, as músicas com backing em que o usuário ainda não escolheu
+    /// Original/Backing. Nulo = segue a opção geral das Configurações.
+    /// </summary>
+    public AudioSourceMode? BackingStartMode { get; }
+
+    public Setlist(Guid id, string name, DateTimeOffset createdAt, AudioSourceMode? backingStartMode = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id da setlist não pode ser vazio.", nameof(id));
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("O nome da setlist é obrigatório.", nameof(name));
+        if (backingStartMode is { } mode && !Enum.IsDefined(mode))
+            throw new ArgumentOutOfRangeException(nameof(backingStartMode), "Modo de áudio inválido.");
 
         Id = id;
         Name = name.Trim();
         CreatedAt = createdAt;
+        BackingStartMode = backingStartMode;
     }
+
+    public Setlist WithName(string name) => new(Id, name, CreatedAt, BackingStartMode);
+
+    public Setlist WithBackingStartMode(AudioSourceMode? mode) => new(Id, Name, CreatedAt, mode);
 }

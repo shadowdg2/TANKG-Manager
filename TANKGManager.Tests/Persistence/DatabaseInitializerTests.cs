@@ -13,11 +13,12 @@ public sealed class DatabaseInitializerTests
         {
             await db.InitializeAsync();
             var version = await db.Initializer.GetSchemaVersionAsync();
-            Assert.Equal(1, version);
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, version);
+            Assert.Equal(4, version);
 
             // Idempotência: chamar novamente não deve falhar nem alterar versão
             await db.InitializeAsync();
-            Assert.Equal(1, await db.Initializer.GetSchemaVersionAsync());
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, await db.Initializer.GetSchemaVersionAsync());
 
             await using var connection = await db.ConnectionFactory.CreateOpenConnectionAsync();
             await using var cmd = connection.CreateCommand();
@@ -38,6 +39,7 @@ public sealed class DatabaseInitializerTests
             Assert.Contains("Setlists", tables);
             Assert.Contains("SetlistTracks", tables);
             Assert.Contains("MappingEvents", tables);
+            Assert.Contains("BackingTracks", tables);
         }
         finally
         {

@@ -1,8 +1,8 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Subetapa 5A concluída (Timeline Editor Visual) — aguardando validação prática. Etapa 4 concluída (4A e 4B + correções críticas).  
+> **Status do Projeto:** Versão 1.0.2 (backing tracks, etapas 6A–6C validadas pelo usuário). Próxima sessão: sincronização automática da backing (6D) e afinação por música (seção 12).  
 > **Plataforma Alvo:** Windows (Desktop)  
-> **Última Atualização:** 2026-12-06
+> **Última Atualização:** 2026-12-08
 
 ---
 
@@ -371,7 +371,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 10. Roadmap pós-1.0: backing tracks, remoção da guitarra e outras pedaleiras (planejamento, sem código ainda)
+## 10. Roadmap pós-1.0: backing tracks, remoção da guitarra e outras pedaleiras (planejamento; a opção A está na seção 11)
 
 > **Foco atual:** controlar a **TANK-G** e tocar as músicas **sem a guitarra**, para o usuário tocar por cima.
 > Separar os outros instrumentos (bateria, baixo, voz) e separar **guitarra solo de guitarra base** são **diferenciais, não regras**. Se exigirem recursos demais (processamento, tamanho do app, dependências), ficam de fora.
@@ -429,8 +429,67 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 ### 10.5 Etapas propostas
 1. **6A:** modelo `BackingTrack`, tabela, repositório e testes.
 2. **6B:** mixer no motor de áudio (alinhamento, offset, seek, volume ao vivo), modo "Mixado" e testes de cálculo.
-3. **6C:** interface do mixer, vínculo de arquivos pelo menu da música, indicador visual, traduções nos 5 idiomas e documentação.
-4. **7 (opcional):** "Remover guitarra" com separação local (Demucs via ONNX), cache de stems e processamento em segundo plano. Depende da aprovação do NuGet.
-5. **8 (experimental):** lead × rhythm com mid/side e regiões de solo na timeline.
-6. **Futuro:** perfis de outras pedaleiras e mensagens CC.
+3. **6C:** interface do mixer, vínculo de arquivos pelo menu da música, indicador visual, traduções nos 5 idiomas e documentação. *(6A–6C concluídas na versão 1.0.2; ver seção 11.)*
+4. **6D (próxima sessão):** alinhamento automático da backing por correlação cruzada (ver 12.1).
+5. **7 (opcional):** "Remover guitarra" com separação local (Demucs via ONNX), cache de stems e processamento em segundo plano. Depende da aprovação do NuGet.
+6. **8 (experimental):** lead × rhythm com mid/side e regiões de solo na timeline.
+7. **Futuro:** perfis de outras pedaleiras e mensagens CC.
 
+---
+
+## 11. Backing tracks (opção 10.2-A) — implementação
+
+### 11.1 Decisões de produto (aprovadas pelo usuário)
+- Uma backing track por música por enquanto; o banco já aceita várias.
+- Fluxo: clique direito na música → "Backing track..." (vincular / trocar / remover); selo "BT" na linha da música; chave "Original | Backing" no player, ao lado do volume, só em músicas com backing.
+- **Com que fonte a música começa** (revisado após a validação da 6C), em ordem de prioridade: (1) a escolha feita no player para aquela música, que fica salva nela; (2) a escolha da setlist que está tocando (botão direito na setlist); (3) a opção geral em Configurações → Áudio, que vale para a biblioteca e para setlists sem escolha própria. Padrão: Backing.
+- **Tempo:** a interface, o MIDI e a timeline enxergam SEMPRE o tempo da música original. A backing toca em (tempo original + offset), então os presets marcados no original continuam valendo.
+- Offset ajustável por música (±10 ms, ±100 ms, ±1 s) numa faixa "Backing" na timeline, com opção de ouvir as duas juntas para conferir o alinhamento. Na mesma faixa fica o volume da backing (0–150%, salvo por música).
+- Formatos da backing: .mp3, .m4a, .wav, .flac. Para .webm/.opus, o app avisa e sugere converter para MP3.
+- Remover a música ou o vínculo nunca apaga arquivos do disco. A verificação de integridade cobre a backing (offline / relocalizar).
+
+### 11.2 Etapa 6A — dados (validada pelo usuário)
+- **Core:** `BackingTrack` (música, arquivo, `OffsetMs` em ±10 min, `Volume` 0–1, `PreferredMode` = `AudioSourceMode.Original|Backing`, `IsOffline`, `AddedAt`), imutável com métodos `With...`; `IBackingTrackRepository`; `SupportedAudioFormats.BackingExtensions` / `IsSupportedForBacking` / `RequiresConversion`.
+- **Banco:** migração 2 do `DatabaseInitializer` cria só a tabela `BackingTracks` (`UNIQUE(TrackId, FilePath)` sem distinguir maiúsculas, `ON DELETE CASCADE` para `Tracks`). Bancos da versão 1 são atualizados sem perda; a versão 1.0.1 do app continua abrindo o banco novo. `MigrateToAsync(versão)` e `LatestSchemaVersion` permitem testar a atualização.
+- **Infrastructure:** `SqliteBackingTrackRepository` (música inexistente → `EntityNotFoundException`; arquivo repetido → `DuplicateEntityException`). `LibraryIntegrityService` recebe o repositório (opcional), marca backings offline/online no relatório (`Backing*Count`) e tem `RelinkBackingTrackAsync`, que preserva offset, volume e modo.
+
+### 11.3 Etapa 6B — mixagem no motor de áudio (validada pelo usuário: não regressão)
+- **Core:** `BackingMath` (matemática pura): `BackingTimeMs`, `MsToFrames`/`FramesToMs`, `BackingStartFrame`, `PlanRead` (silêncio inicial + leitura, nunca passa do fim da original) e `ChannelGains` (chave Original/Backing e "ouvir as duas").
+- **`AlignedBackingProvider`:** canal da backing já no formato da original (mono↔estéreo e reamostragem com `WdlResamplingSampleProvider`), contando a posição em quadros da linha do tempo. Offset positivo pula o começo da backing; negativo gera silêncio inicial; backing mais curta termina em silêncio; mais longa é cortada no fim da original. Seek e offset mudam ao vivo, com a cadeia do reamostrador recriada.
+- **`NAudioEngine`:** `MixingSampleProvider(original, backing)` num único relógio, a original. A leitura do mixer e o seek usam o mesmo lock (`_mixLock`) para não desalinhar. A chave Original/Backing só muda os ganhos (troca instantânea). Com backing, a saída é sempre compartilhada e a descrição é "Mixado · N kHz (original + backing)"; sem backing, bit-perfect como antes. Arquivos com mais de 2 canais diferentes não são mixados (mensagem traduzida).
+- **`IAudioEngine`:** `HasBacking`, `ActiveSource`, `ListenToBoth`, `BackingOffsetMs`, `BackingVolume`, `AttachBackingAsync` (mesma música carregada; mantém posição e play) e `DetachBacking`. Carregar outra música remove a backing.
+- **Testes:** arquivos com sinal "marcado" (cada amostra guarda o número do próprio quadro) conferem o alinhamento exato com offset ±, seek, reamostragem e mono/estéreo; mixagem com ganhos; e um `.m4a` real gerado pelo codificador AAC do Windows.
+
+### 11.4 Etapa 6C — interface (validada pelo usuário)
+- **Serviço:** `IBackingTrackService` / `BackingTrackService` (Infrastructure). `GetForTrackAsync` confere no disco, na hora, se o arquivo existe e corrige a marca offline no banco; assim o menu oferece "Relocalizar" sem depender da verificação de integridade. `LinkAsync` decide entre **relocalizar** (o arquivo antigo não existe mais: mantém offset, volume e modo) e **trocar** (outro arquivo que existe: zera o offset). `SaveAsync` grava só os ajustes do usuário (offset, volume, modo) sobre o registro atual; nunca regrava caminho nem estado offline, para uma cópia antiga em memória não desfazer uma relocalização. `UnlinkAsync` só apaga o vínculo.
+- **Biblioteca:** clique direito → "Backing track..." em Todas as músicas, Álbuns, Setlists e Artistas (`ManageBackingTrackCommand`). Diálogo próprio (Trocar/Relocalizar, Remover, Cancelar). Selo "BT" nas linhas (cinza com tooltip quando o arquivo está offline). `.webm/.opus` geram erro com sugestão de converter para MP3.
+- **Player:** chave Original | Backing ao lado do volume (só com backing). A backing é ligada entre `LoadAsync` e `Play`; se falhar, toca a original com aviso. Os ajustes são salvos em segundo plano, com fila que junta gravações seguidas.
+- **Timeline:** faixa "Backing" (só com backing): offset exibido em segundos, botões ±10 ms/±100 ms/±1 s e Zerar, volume 0–150% com botão "100%", "Ouvir as duas" e nome do arquivo.
+- **Volume acima de 100%:** de 0 a 100% a barra usa a curva perceptual do volume geral; de 100% a 150% o ganho sobe de forma linear até 1,5× (≈ +3,5 dB), para backings gravadas mais baixas que a mix original. Picos muito altos podem saturar.
+- **Início Original/Backing:** `BackingTrack.IsModeChosenByUser` diferencia "o usuário escolheu nesta música" de "segue o padrão". `EffectiveMode(padrão)` e `ForPlayback(padrão)` resolvem o modo; `WithPreferredMode` marca como escolhido. `PlayerViewModel.DefaultBackingMode` (Configurações, via `SettingsViewModel.SettingsApplied`) e `QueueBackingStartMode` (setlist que está tocando; mantido em Próxima/Anterior, apagado ao tocar outra fila). `Setlist.BackingStartMode` (nulo = segue as Configurações), com menu de botão direito na setlist: Backing / Original (marca a opção que vale), Renomear e Excluir (agem na setlist clicada; os botões da barra lateral continuam).
+- **Banco:** migração 3 adiciona `BackingTracks.ModeChosenByUser` (vínculos já salvos em Original ficam marcados como escolhidos). Migração 4 recria `BackingTracks` com `Volume` até 1,5 (o SQLite não altera um `CHECK`; os dados são copiados) e adiciona `Setlists.BackingStartMode`.
+- **Correções da validação:** menu de botão direito na aba Artistas; offset perdido ao relocalizar (a decisão usava a marca offline gravada, que só muda na verificação de integridade); a fila do player não é mais recriada a partir dela mesma em Próxima/Anterior.
+- **Testes:** 433 (serviço, migrações 2→3→4, modelo, player com motor simulado, menu da setlist, reforço de volume no canal de áudio).
+
+### 11.5 Versão 1.0.2
+- `<Version>1.0.2</Version>` no csproj; `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.2-win-x64.zip`. O banco é atualizado sozinho ao abrir (versão 4 do esquema), sem perder dados.
+- README (inglês e português) com a seção "Backing tracks" no guia de uso.
+
+---
+
+## 12. Escopo da próxima sessão (pedido do usuário em 2026-12-08)
+
+### 12.1 Etapa 6D — sincronização automática da backing
+- **Objetivo:** um botão "Alinhar automaticamente" na faixa Backing da timeline que calcula o offset sozinho. O usuário continua podendo ajustar com os botões de ±10 ms/±100 ms/±1 s.
+- **Ideia técnica (sem NuGet novo):** decodificar os dois arquivos para mono numa taxa baixa; montar um "envelope de ataques" (onset / fluxo espectral) de cada um, que depende mais de bateria e baixo, presentes nas duas versões, do que da guitarra, que falta na backing; achar o deslocamento de maior correlação cruzada (via FFT do NAudio, `FastFourierTransform`) numa janela de busca (ex.: ±30 s); refinar em resolução maior perto do pico.
+- **Experiência:** processamento em segundo plano com progresso e cancelar; mostrar a confiança do resultado e não aplicar sozinho quando ela for baixa; desfazer volta ao offset anterior.
+- **Testes:** sinais sintéticos com offsets conhecidos (positivo, negativo, taxas de amostragem diferentes, backing sem uma das "faixas"), além de um par real como conferência manual.
+
+### 12.2 Afinação por música
+- **Objetivo:** cada música pode ter uma afinação (E Standard, Eb Standard, D Standard, Drop D, Drop C#, Drop C, C Standard, Drop B, B Standard, Open G, DADGAD, personalizada...). Ela aparece nas informações da música, para o usuário saber em que afinação a guitarra precisa estar, e serve para **filtrar** a biblioteca.
+- **Ideias de implementação (a definir com o usuário):**
+  - coluna `Tuning` (texto, opcional) em `Tracks` (nova migração); lista de afinações comuns mais "Personalizada" com texto livre. Os nomes das afinações são universais e não precisam de tradução; os rótulos ("Afinação", "Todas as afinações", "Personalizada") passam pelo `Loc`;
+  - definir pelo botão direito na música (e talvez para o álbum inteiro de uma vez);
+  - mostrar um selo com a afinação na linha da música e no player;
+  - filtro por afinação na barra da biblioteca (Todas as músicas / Álbuns / Artistas);
+  - extra possível: na setlist, avisar quando a próxima música muda de afinação, ou sugerir ordenar por afinação para trocar menos vezes.

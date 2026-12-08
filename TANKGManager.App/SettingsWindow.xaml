@@ -100,6 +100,16 @@
             </StackPanel>
         </CheckBox>
 
+        <!-- Backing tracks: como começam as músicas que ainda não têm escolha própria -->
+        <TextBlock Text="{l:Tr Settings_BackingStart}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="0,16,0,6" />
+        <ComboBox ItemsSource="{Binding BackingStartOptions}"
+                  DisplayMemberPath="DisplayName"
+                  SelectedValuePath="Mode"
+                  SelectedValue="{Binding BackingStartMode}"
+                  Width="280" Height="26" HorizontalAlignment="Left" />
+        <TextBlock FontSize="11.5" Foreground="#9A9A9A" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Left" Margin="0,4,0,0"
+                   Text="{l:Tr Settings_BackingStartHelp}" />
+
         <!-- Sobre (inclui a atribuição exigida pela licença gratuita dos ícones) -->
         <Border Height="1" Background="#2A2A2A" Margin="0,18,0,12" />
         <TextBlock FontSize="11.5" Foreground="#8A8A8A" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Left">

@@ -49,6 +49,68 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    private static string BackingFileFilter =>
+        Loc.T("Dlg_AudioFiles") + " (*.mp3;*.m4a;*.wav;*.flac;*.webm;*.opus)|*.mp3;*.m4a;*.wav;*.flac;*.webm;*.opus" +
+        "|MP3 (*.mp3)|*.mp3|M4A (*.m4a)|*.m4a|WAV (*.wav)|*.wav|FLAC (*.flac)|*.flac";
+
+    public string? PickBackingTrackFile(string trackTitle)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.T("Dlg_BackingPickTitle", trackTitle),
+            Filter = BackingFileFilter,
+            Multiselect = false,
+            CheckFileExists = true
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public BackingTrackAction AskBackingTrackAction(string trackTitle, string currentFileName, bool isOffline)
+    {
+        var dialog = CreateDarkDialog(Loc.T("Dlg_BackingTitle", trackTitle), minWidth: 420);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(Loc.T(isOffline ? "Dlg_BackingCurrentOffline" : "Dlg_BackingCurrent", currentFileName)));
+
+        var result = BackingTrackAction.Cancel;
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 20, 0, 0)
+        };
+
+        var cancelBtn = CreateDialogButton(Loc.T("Common_Cancel"), isPrimary: false);
+        cancelBtn.IsCancel = true;
+        cancelBtn.Click += (_, _) => dialog.Close();
+
+        var removeBtn = CreateDialogButton(Loc.T("Dlg_BackingRemove"), isPrimary: false);
+        removeBtn.Margin = new Thickness(8, 0, 0, 0);
+        removeBtn.Click += (_, _) =>
+        {
+            result = BackingTrackAction.Remove;
+            dialog.Close();
+        };
+
+        var changeBtn = CreateDialogButton(Loc.T(isOffline ? "Dlg_BackingRelocate" : "Dlg_BackingChange"), isPrimary: true);
+        changeBtn.IsDefault = true;
+        changeBtn.Margin = new Thickness(8, 0, 0, 0);
+        changeBtn.Click += (_, _) =>
+        {
+            result = BackingTrackAction.ChangeFile;
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancelBtn);
+        buttons.Children.Add(removeBtn);
+        buttons.Children.Add(changeBtn);
+        root.Children.Add(buttons);
+
+        dialog.Content = root;
+        dialog.ShowDialog();
+        return result;
+    }
+
     public string? PromptForText(string title, string message, string initialValue = "")
     {
         var dialog = CreateDarkDialog(title, minWidth: 400);

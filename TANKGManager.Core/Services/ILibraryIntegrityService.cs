@@ -8,7 +8,7 @@ namespace TANKGManager.Core.Services;
 public interface ILibraryIntegrityService
 {
     /// <summary>
-    /// Verifica todas as faixas cadastradas e atualiza o estado IsOffline conforme a existência no disco.
+    /// Verifica todas as faixas e backing tracks cadastradas e atualiza o estado IsOffline conforme a existência no disco.
     /// </summary>
     Task<LibraryIntegrityReport> VerifyLibraryAsync(CancellationToken cancellationToken = default);
 
@@ -18,7 +18,13 @@ public interface ILibraryIntegrityService
     Task<Track> RelinkTrackAsync(Guid trackId, string newFilePath, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Remove a faixa apenas da biblioteca local, nunca excluindo ou alterando o arquivo físico no disco.
+    /// Aponta uma backing track para um novo arquivo (relocalizar), preservando offset, volume e modo.
+    /// Aceita .mp3, .m4a, .wav e .flac; para .webm/.opus avisa que é preciso converter para MP3.
+    /// </summary>
+    Task<BackingTrack> RelinkBackingTrackAsync(Guid backingTrackId, string newFilePath, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Remove a faixa apenas da biblioteca local (com seus vínculos de backing), nunca excluindo ou alterando arquivos no disco.
     /// </summary>
     Task RemoveTrackAsync(Guid trackId, CancellationToken cancellationToken = default);
 }
