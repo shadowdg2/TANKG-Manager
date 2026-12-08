@@ -430,9 +430,9 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 1. **6A:** modelo `BackingTrack`, tabela, repositório e testes.
 2. **6B:** mixer no motor de áudio (alinhamento, offset, seek, volume ao vivo), modo "Mixado" e testes de cálculo.
 3. **6C:** interface do mixer, vínculo de arquivos pelo menu da música, indicador visual, traduções nos 5 idiomas e documentação. *(6A–6C concluídas na versão 1.0.2; ver seção 11.)*
-4. **6D (próxima sessão):** alinhamento automático da backing por correlação cruzada (ver 12.1).
-5. **7 (opcional):** "Remover guitarra" com separação local (Demucs via ONNX), cache de stems e processamento em segundo plano. Depende da aprovação do NuGet.
-6. **8 (experimental):** lead × rhythm com mid/side e regiões de solo na timeline.
+4. **7A–7E (sessão de 2026-12-08):** correções e recursos da seção 12. A antiga 6D (alinhamento automático) virou a 7E.
+5. **8 (opcional):** "Remover guitarra" com separação local (Demucs via ONNX), cache de stems e processamento em segundo plano. Depende da aprovação do NuGet.
+6. **9 (experimental):** lead × rhythm com mid/side e regiões de solo na timeline.
 7. **Futuro:** perfis de outras pedaleiras e mensagens CC.
 
 ---
@@ -477,19 +477,47 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da próxima sessão (pedido do usuário em 2026-12-08)
+## 12. Escopo da sessão de 2026-12-08 (decisões confirmadas pelo usuário; aguardando autorização para começar a 7A)
 
-### 12.1 Etapa 6D — sincronização automática da backing
-- **Objetivo:** um botão "Alinhar automaticamente" na faixa Backing da timeline que calcula o offset sozinho. O usuário continua podendo ajustar com os botões de ±10 ms/±100 ms/±1 s.
-- **Ideia técnica (sem NuGet novo):** decodificar os dois arquivos para mono numa taxa baixa; montar um "envelope de ataques" (onset / fluxo espectral) de cada um, que depende mais de bateria e baixo, presentes nas duas versões, do que da guitarra, que falta na backing; achar o deslocamento de maior correlação cruzada (via FFT do NAudio, `FastFourierTransform`) numa janela de busca (ex.: ±30 s); refinar em resolução maior perto do pico.
-- **Experiência:** processamento em segundo plano com progresso e cancelar; mostrar a confiança do resultado e não aplicar sozinho quando ela for baixa; desfazer volta ao offset anterior.
-- **Testes:** sinais sintéticos com offsets conhecidos (positivo, negativo, taxas de amostragem diferentes, backing sem uma das "faixas"), além de um par real como conferência manual.
+### 12.0 Ordem das etapas e motivo
+Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
 
-### 12.2 Afinação por música
-- **Objetivo:** cada música pode ter uma afinação (E Standard, Eb Standard, D Standard, Drop D, Drop C#, Drop C, C Standard, Drop B, B Standard, Open G, DADGAD, personalizada...). Ela aparece nas informações da música, para o usuário saber em que afinação a guitarra precisa estar, e serve para **filtrar** a biblioteca.
-- **Ideias de implementação (a definir com o usuário):**
-  - coluna `Tuning` (texto, opcional) em `Tracks` (nova migração); lista de afinações comuns mais "Personalizada" com texto livre. Os nomes das afinações são universais e não precisam de tradução; os rótulos ("Afinação", "Todas as afinações", "Personalizada") passam pelo `Loc`;
-  - definir pelo botão direito na música (e talvez para o álbum inteiro de uma vez);
-  - mostrar um selo com a afinação na linha da música e no player;
-  - filtro por afinação na barra da biblioteca (Todas as músicas / Álbuns / Artistas);
-  - extra possível: na setlist, avisar quando a próxima música muda de afinação, ou sugerir ordenar por afinação para trocar menos vezes.
+| Etapa | O que | Por que nessa ordem |
+|---|---|---|
+| **7A** | Rolagem automática ao arrastar na setlist | Correção pequena e isolada; entrega rápida. |
+| **7B** | Afinação por música, com filtro | Independente das outras; mexe só em `Tracks` e na biblioteca. |
+| **7C** | Vários mapas de presets por música (ex.: "Base" e "Solo") | Muda a estrutura dos mapeamentos; a 7D é construída em cima dela. |
+| **7D** | Mapa de presets próprio para a backing | É um mapa da 7C que segue o tempo da backing em vez do original. |
+| **7E** | Alinhamento automático da backing (antiga 6D) | A mais arriscada tecnicamente. No fim, ela também mede se a backing "deriva" e pode sugerir o mapa da 7D. |
+
+### 12.1 Etapa 7A — rolagem automática ao arrastar na setlist
+- **Problema:** ao arrastar uma música na setlist para mudar a ordem, a lista não rola sozinha quando o destino está fora da tela.
+- **Correção:** perto da borda de cima/baixo da lista, durante o arraste, o `ScrollViewer` rola sozinho (mais rápido quanto mais perto da borda); a linha que mostra o destino acompanha. Só a parte visual do arraste fica no code-behind (como hoje); a regra de reordenar continua no ViewModel.
+
+### 12.2 Etapa 7B — afinação por música
+- Cada música pode ter uma afinação (E Standard, Eb Standard, D Standard, Drop D, Drop C#, Drop C, C Standard, Drop B, B Standard, Open G, DADGAD, personalizada com texto livre).
+- Definida pelo botão direito na música; aparece como selo na linha da música e no player; filtro por afinação na biblioteca.
+- **Álbum inteiro (decidido):** também dá para definir pelo álbum, aplicando a todas as músicas dele. Quando as músicas do álbum têm afinações diferentes, o álbum mostra **"Variável"**; o campo também pode ficar **em branco** (sem afinação definida). "Variável" é calculado a partir das músicas, não é gravado.
+- Dados: coluna `Tuning` (texto, opcional) em `Tracks` (nova migração). Os nomes das afinações não são traduzidos; os rótulos passam pelo `Loc`.
+- Extra a combinar: na setlist, avisar quando a próxima música muda de afinação.
+
+### 12.3 Etapa 7C — vários mapas de presets por música ("presets de presets")
+- **Motivo:** guitarra base e solo trocam de preset em momentos diferentes. Cada música passa a ter um ou mais **mapas** (linhas do tempo de presets) com nome, por exemplo "Base" e "Solo".
+- **Uso:** seletor de mapa no topo da timeline (criar, renomear, duplicar, excluir). O mapa escolhido é o que o `SyncEngine` envia para a pedaleira.
+- **Qual mapa toca (decidido):** a escolha fica salva por música (como Original/Backing) e serve para a maioria dos usuários. A setlist pode, **opcionalmente**, escolher um mapa por nome (ex.: "Base"); músicas sem um mapa com esse nome usam a própria escolha. O guia de uso explica que essa opção existe para quem precisar.
+- **Dados:** tabela nova `PresetMaps` (Id, TrackId, Nome, Ordem, ...) e `MappingEvents.MapId`. Na migração, os presets que já existem viram o mapa "Principal" de cada música, sem perder nada.
+- **Duplicar** um mapa é o caminho rápido para criar o "Solo" a partir da "Base" e só mudar os trechos diferentes.
+
+### 12.4 Etapa 7D — mapa de presets da backing (opção A, escolhida pelo usuário)
+- **Motivo:** algumas backings ficam alinhadas no começo e desalinhadas no fim (outro andamento, trecho cortado ou repetido). Um offset único não resolve.
+- **Proposta:** um mapa pode seguir o tempo **da backing** em vez do original. Ao editar esse mapa, a timeline mostra a forma de onda e o tempo da backing; ao tocar na fonte Backing, o MIDI usa esse mapa no tempo da backing.
+- **Começo rápido:** criar o mapa da backing como cópia de um mapa do original, já deslocado pelo offset atual; o usuário só corrige os pontos que saíram do lugar.
+- **Consequência:** com um mapa da backing, trocar Original ↔ Backing no meio da música pode cair em pontos diferentes da música, porque os dois arquivos não andam juntos.
+- **Ideia guardada para o futuro (opção B, não implementar agora):** "pontos de encontro". O usuário marca alguns momentos iguais nas duas versões (ex.: começo de cada refrão) e o app corrige o alinhamento trecho a trecho, em vez de um offset único. Vantagens: todos os mapas (Base, Solo...) funcionariam na backing sem cópias, a troca Original ↔ Backing no meio da música cairia no lugar certo, e a 7E poderia sugerir os pontos sozinha. O usuário preferiu a opção A por resolver o problema direto, sem risco de criar outros.
+
+### 12.5 Etapa 7E — alinhamento automático da backing (antiga 6D)
+- Botão "Alinhar automaticamente" na faixa Backing da timeline. Os botões de ajuste manual continuam.
+- **Técnica (sem NuGet novo):** os dois arquivos em mono numa taxa baixa, "envelope de ataques" de cada um (bateria e baixo, que existem nos dois), correlação cruzada via FFT do NAudio numa janela de busca (ex.: ±30 s) e refinamento perto do pico.
+- **Deriva:** medir também em trechos do meio e do fim; se o offset muda ao longo da música, avisar e sugerir o mapa da backing (7D).
+- Processamento em segundo plano com progresso e cancelar; mostra a confiança e não aplica sozinho se ela for baixa; desfazer volta ao offset anterior.
+- Testes com sinais sintéticos de offset conhecido (positivo, negativo, taxas diferentes, deriva) e um par real para conferência manual.
