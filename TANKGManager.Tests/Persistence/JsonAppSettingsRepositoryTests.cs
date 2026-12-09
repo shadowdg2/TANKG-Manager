@@ -174,4 +174,27 @@ public sealed class JsonAppSettingsRepositoryTests : IDisposable
         Assert.Null(loaded.Language);
         Assert.Equal("#8B5CF6", loaded.AccentColorHex); // um campo ruim não derruba os outros
     }
+
+    [Theory]
+    [InlineData(AppTheme.Light)]
+    [InlineData(AppTheme.System)]
+    public async Task SaveThenLoad_RoundTripsTheme(AppTheme theme)
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6", Theme: theme));
+
+        Assert.Equal(theme, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).Theme);
+    }
+
+    [Theory]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\" }")]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"Theme\": \"neon\" }")]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"Theme\": \"1\" }")]
+    public async Task Load_MissingOrInvalidTheme_IsDark(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        await File.WriteAllTextAsync(FilePath, content);
+
+        Assert.Equal(AppTheme.Dark, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).Theme);
+    }
 }

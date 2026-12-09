@@ -54,7 +54,13 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
             // Zoom dos álbuns: limitado ao intervalo do slider; ausente ou inválido = tamanho original.
             var albumZoom = dto.AlbumZoom is { } z ? AlbumGridLayout.ClampZoom(z) : AlbumGridLayout.DefaultZoom;
 
-            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language, backingStart, albumZoom);
+            // Tema: só valores conhecidos; ausente ou inválido = Escuro.
+            var theme = dto.Theme is { } t && !int.TryParse(t, out _)
+                        && Enum.TryParse<AppTheme>(t, ignoreCase: true, out var parsedTheme) && Enum.IsDefined(parsedTheme)
+                ? parsedTheme
+                : AppTheme.Dark;
+
+            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language, backingStart, albumZoom, theme);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -106,7 +112,8 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
                 ExclusiveMode = settings.ExclusiveMode,
                 Language = settings.Language,
                 BackingStartMode = settings.BackingStartMode.ToString(),
-                AlbumZoom = Math.Round(AlbumGridLayout.ClampZoom(settings.AlbumZoom), 3)
+                AlbumZoom = Math.Round(AlbumGridLayout.ClampZoom(settings.AlbumZoom), 3),
+                Theme = AppThemes.Normalize(settings.Theme).ToString()
             }, Options);
         }
         File.Move(temp, _filePath, overwrite: true);
@@ -121,5 +128,6 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
         public string? Language { get; set; }
         public string? BackingStartMode { get; set; }
         public double? AlbumZoom { get; set; }
+        public string? Theme { get; set; }
     }
 }

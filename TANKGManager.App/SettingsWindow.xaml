@@ -9,12 +9,12 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="#181818"
-        Foreground="#FFFFFF"
+        Background="{DynamicResource PanelBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         Style="{StaticResource TankWindowStyle}">
     <StackPanel Margin="24,20,24,20">
         <TextBlock Text="{l:Tr Settings_Title}" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" />
-        <TextBlock Text="{l:Tr Settings_Accent}" FontSize="13" FontWeight="SemiBold" Foreground="#B3B3B3" Margin="0,0,0,16" />
+        <TextBlock Text="{l:Tr Settings_Accent}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,16" />
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -30,18 +30,18 @@
                                  Value="{Binding Value}" />
 
             <StackPanel Grid.Column="1" Width="230" Margin="24,0,0,0">
-                <TextBlock Text="{l:Tr Settings_Brightness}" FontSize="12" Foreground="#B3B3B3" />
+                <TextBlock Text="{l:Tr Settings_Brightness}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <Slider Minimum="0.15" Maximum="1"
                         Value="{Binding Value, Mode=TwoWay}"
                         Style="{StaticResource SpotifySliderStyle}"
                         Margin="0,0,0,10" />
 
-                <TextBlock Text="{l:Tr Settings_Hex}" FontSize="12" Foreground="#B3B3B3" Margin="0,0,0,4" />
+                <TextBlock Text="{l:Tr Settings_Hex}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                 <TextBox Text="{Binding HexText, UpdateSourceTrigger=PropertyChanged}"
                          Height="30" FontSize="13" Padding="8,0" Width="120"
                          HorizontalAlignment="Left" MaxLength="7" />
 
-                <TextBlock Text="{l:Tr Settings_Suggestions}" FontSize="12" Foreground="#B3B3B3" Margin="0,16,0,6" />
+                <TextBlock Text="{l:Tr Settings_Suggestions}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,16,0,6" />
                 <ItemsControl ItemsSource="{Binding PresetColors}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -59,10 +59,10 @@
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="Swatch" Width="22" Height="22"
                                                 Background="{Binding}"
-                                                BorderBrush="#333333" BorderThickness="1" />
+                                                BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1" />
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Swatch" Property="BorderBrush" Value="#FFFFFF" />
+                                                <Setter TargetName="Swatch" Property="BorderBrush" Value="{DynamicResource SelectedOutlineBrush}" />
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -72,18 +72,27 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Text="{l:Tr Settings_Preview}" FontSize="12" Foreground="#B3B3B3" Margin="0,10,0,6" />
+                <TextBlock Text="{l:Tr Settings_Preview}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,10,0,6" />
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="40" Height="40" Background="{Binding AccentHex}" BorderBrush="#333333" BorderThickness="1" />
+                    <Border Width="40" Height="40" Background="{Binding AccentHex}" BorderBrush="{DynamicResource InputBorderBrush}" BorderThickness="1" />
                     <Button Content="{l:Tr Settings_PreviewButton}" Margin="12,0,0,0" IsHitTestVisible="False"
                             Style="{StaticResource PrimaryButtonStyle}" />
                 </StackPanel>
             </StackPanel>
         </Grid>
 
+        <!-- Tema (8F): aplicado na hora como prévia; Salvar grava, Cancelar volta -->
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,22,0,16" />
+        <TextBlock Text="{l:Tr Settings_Theme}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+        <ComboBox ItemsSource="{Binding ThemeOptions}"
+                  DisplayMemberPath="DisplayName"
+                  SelectedValuePath="Theme"
+                  SelectedValue="{Binding Theme}"
+                  Width="280" Height="26" HorizontalAlignment="Left" />
+
         <!-- Idioma -->
-        <Border Height="1" Background="#2A2A2A" Margin="0,22,0,16" />
-        <TextBlock Text="{l:Tr Settings_Language}" FontSize="13" FontWeight="SemiBold" Foreground="#B3B3B3" Margin="0,0,0,10" />
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,22,0,16" />
+        <TextBlock Text="{l:Tr Settings_Language}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
         <ComboBox ItemsSource="{Binding LanguageOptions}"
                   DisplayMemberPath="DisplayName"
                   SelectedValuePath="Code"
@@ -91,35 +100,35 @@
                   Width="280" Height="26" HorizontalAlignment="Left" />
 
         <!-- Áudio -->
-        <Border Height="1" Background="#2A2A2A" Margin="0,22,0,16" />
-        <TextBlock Text="{l:Tr Settings_Audio}" FontSize="13" FontWeight="SemiBold" Foreground="#B3B3B3" Margin="0,0,0,10" />
-        <CheckBox IsChecked="{Binding IsBitPerfectEnabled}" Foreground="#FFFFFF" Cursor="Hand">
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,22,0,16" />
+        <TextBlock Text="{l:Tr Settings_Audio}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+        <CheckBox IsChecked="{Binding IsBitPerfectEnabled}" Foreground="{DynamicResource TextPrimaryBrush}" Cursor="Hand">
             <StackPanel>
                 <TextBlock Text="{l:Tr Settings_BitPerfect}" FontSize="13" FontWeight="SemiBold" />
-                <TextBlock FontSize="11.5" Foreground="#9A9A9A" TextWrapping="Wrap" MaxWidth="440" Margin="0,3,0,0"
+                <TextBlock FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" MaxWidth="440" Margin="0,3,0,0"
                            Text="{l:Tr Settings_BitPerfectHelp}" />
             </StackPanel>
         </CheckBox>
 
         <!-- Backing tracks: como começam as músicas que ainda não têm escolha própria -->
-        <TextBlock Text="{l:Tr Settings_BackingStart}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="0,16,0,6" />
+        <TextBlock Text="{l:Tr Settings_BackingStart}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,16,0,6" />
         <ComboBox ItemsSource="{Binding BackingStartOptions}"
                   DisplayMemberPath="DisplayName"
                   SelectedValuePath="Mode"
                   SelectedValue="{Binding BackingStartMode}"
                   Width="280" Height="26" HorizontalAlignment="Left" />
-        <TextBlock FontSize="11.5" Foreground="#9A9A9A" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Left" Margin="0,4,0,0"
+        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Left" Margin="0,4,0,0"
                    Text="{l:Tr Settings_BackingStartHelp}" />
 
         <!-- Sobre (inclui a atribuição exigida pela licença gratuita dos ícones) -->
-        <Border Height="1" Background="#2A2A2A" Margin="0,18,0,12" />
-        <TextBlock FontSize="11.5" Foreground="#8A8A8A" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Left">
-            <Run x:Name="VersionRun" Text="TANK-G Manager" FontWeight="SemiBold" Foreground="#B3B3B3" />
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,18,0,12" />
+        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" MaxWidth="480" HorizontalAlignment="Left">
+            <Run x:Name="VersionRun" Text="TANK-G Manager" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
             <Run Text="{l:Tr Settings_IconsCredit}" />
-            <Hyperlink NavigateUri="https://www.vecteezy.com" RequestNavigate="Hyperlink_RequestNavigate" Foreground="#B3B3B3">Vecteezy.com</Hyperlink>
+            <Hyperlink NavigateUri="https://www.vecteezy.com" RequestNavigate="Hyperlink_RequestNavigate" Foreground="{DynamicResource TextSecondaryBrush}">Vecteezy.com</Hyperlink>
         </TextBlock>
 
-        <TextBlock Text="{Binding StatusMessage}" Foreground="#E57373" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource ErrorTextBrush}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
                     <Style.Triggers>

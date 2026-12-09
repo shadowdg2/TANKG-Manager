@@ -500,7 +500,6 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         var text = new TextBlock
         {
             Text = label,
-            Foreground = Brushes.White,
             FontSize = DialogFontSize,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 6, 16, 0)
@@ -518,7 +517,6 @@ public sealed class WpfUserInteractionService : IUserInteractionService
     private static TextBlock CreateMessage(string message) => new()
     {
         Text = message,
-        Foreground = Brushes.White,
         FontSize = DialogFontSize,
         Margin = new Thickness(0, 0, 0, 14),
         TextWrapping = TextWrapping.Wrap,
@@ -566,11 +564,12 @@ public sealed class WpfUserInteractionService : IUserInteractionService
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = Application.Current.MainWindow,
             ResizeMode = ResizeMode.NoResize,
-            ShowInTaskbar = false,
-            Background = new SolidColorBrush(Color.FromRgb(24, 24, 24)),
-            Foreground = Brushes.White
+            ShowInTaskbar = false
         };
         dialog.SetResourceReference(FrameworkElement.StyleProperty, "TankWindowStyle"); // cabeçalho no tema (8E)
+        // Cores do tema (8F); os textos do diálogo herdam o Foreground da janela.
+        dialog.SetResourceReference(Control.BackgroundProperty, "PanelBackgroundBrush");
+        dialog.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
         return dialog;
     }
 

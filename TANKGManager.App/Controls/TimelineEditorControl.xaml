@@ -53,7 +53,7 @@
             </Button>
             <TextBlock DockPanel.Dock="Left"
                        Text="{Binding MarkersSummary}"
-                       Foreground="#8A8A8A"
+                       Foreground="{DynamicResource TextMutedBrush}"
                        FontSize="11"
                        VerticalAlignment="Center"
                        Margin="10,0,0,0" />
@@ -61,7 +61,7 @@
             <!-- Mapas de presets da música ("Base", "Solo"...): o escolhido é o que vai para a pedaleira -->
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="18,0,0,0"
                         Visibility="{Binding Sync.HasMaps, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{l:Tr Timeline_MapLabel}" Foreground="#8A8A8A" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{l:Tr Timeline_MapLabel}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <ComboBox ItemsSource="{Binding Sync.Maps}"
                           SelectedItem="{Binding Sync.SelectedMap, Mode=TwoWay}"
                           MinWidth="130"
@@ -102,7 +102,7 @@
                 </Button>
                 <!-- Aviso: o mapa em uso segue o tempo da backing -->
                 <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="3" VerticalAlignment="Center"
-                        Background="#2A2A2A" ToolTip="{l:Tr Tip_TimelineMapBacking}"
+                        Background="{DynamicResource ControlBackgroundBrush}" ToolTip="{l:Tr Tip_TimelineMapBacking}"
                         Visibility="{Binding FollowsBacking, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="{l:Tr Timeline_MapBackingBadge}" Foreground="{DynamicResource AccentBrush}" FontSize="10.5" FontWeight="SemiBold" />
                 </Border>
@@ -130,7 +130,7 @@
                 <!-- Régua: marcas de tempo desenhadas pelo code-behind (intervalo calculado em TimelineMath) -->
                 <Canvas x:Name="RulerCanvas" Grid.Row="0" Margin="16,0" IsHitTestVisible="False" />
 
-                <Border Grid.Row="1" Background="#1A1A1A" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4">
+                <Border Grid.Row="1" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1" CornerRadius="4">
                     <Grid x:Name="TrackSurface"
                           Background="Transparent"
                           ClipToBounds="True"
@@ -149,10 +149,10 @@
                                                    IsHitTestVisible="False" />
 
                             <!-- Linha central (visível quando não há waveform) -->
-                            <Rectangle Height="1" Fill="#333333" Margin="0,26,0,4" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <Rectangle Height="1" Fill="{DynamicResource TimelineRuleBrush}" Margin="0,26,0,4" VerticalAlignment="Center" IsHitTestVisible="False" />
 
                             <TextBlock Text="{l:Tr Timeline_GeneratingWaveform}"
-                                       Foreground="#6A6A6A"
+                                       Foreground="{DynamicResource TextDisabledBrush}"
                                        FontSize="11"
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Bottom"
@@ -197,7 +197,7 @@
                                               MouseMove="Marker_MouseMove"
                                               MouseLeftButtonUp="Marker_MouseLeftButtonUp"
                                               LostMouseCapture="Marker_LostMouseCapture">
-                                            <Rectangle x:Name="Stem" Width="2" Fill="#9A9A9A" HorizontalAlignment="Center" Margin="0,20,0,0" />
+                                            <Rectangle x:Name="Stem" Width="2" Fill="{DynamicResource TimelineMarkerBrush}" HorizontalAlignment="Center" Margin="0,20,0,0" />
                                             <Border x:Name="Pill"
                                                     VerticalAlignment="Top"
                                                     HorizontalAlignment="Center"
@@ -206,12 +206,12 @@
                                                     Margin="0,2,0,0"
                                                     Padding="4,0"
                                                     CornerRadius="10"
-                                                    Background="#3A3A3A"
+                                                    Background="{DynamicResource TimelineMarkerPillBrush}"
                                                     BorderBrush="Transparent"
                                                     BorderThickness="2">
                                                 <TextBlock x:Name="Code"
                                                            Text="{Binding PresetCode}"
-                                                           Foreground="#FFFFFF"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                                            FontSize="11"
                                                            FontWeight="SemiBold"
                                                            HorizontalAlignment="Center"
@@ -227,7 +227,7 @@
                                             </DataTrigger>
                                             <!-- Evento selecionado: contorno branco -->
                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                <Setter TargetName="Pill" Property="BorderBrush" Value="#FFFFFF" />
+                                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource TimelineMarkerSelectedBrush}" />
                                                 <Setter TargetName="Stem" Property="Width" Value="3" />
                                             </DataTrigger>
                                             <MultiDataTrigger>
@@ -235,7 +235,7 @@
                                                     <Condition Binding="{Binding IsSelected}" Value="True" />
                                                     <Condition Binding="{Binding IsActive}" Value="False" />
                                                 </MultiDataTrigger.Conditions>
-                                                <Setter TargetName="Stem" Property="Fill" Value="#FFFFFF" />
+                                                <Setter TargetName="Stem" Property="Fill" Value="{DynamicResource TimelineMarkerSelectedBrush}" />
                                             </MultiDataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>
@@ -244,7 +244,7 @@
 
                             <!-- Playhead: acompanha o Master Clock (PlayerViewModel.CurrentPositionMs) -->
                             <Canvas IsHitTestVisible="False" Panel.ZIndex="3">
-                                <Rectangle Width="2" Height="120" Fill="#FFFFFF" Opacity="0.85">
+                                <Rectangle Width="2" Height="120" Fill="{DynamicResource TimelinePlayheadBrush}" Opacity="0.85">
                                     <Canvas.Left>
                                         <MultiBinding Converter="{StaticResource TimelineX}" ConverterParameter="-1">
                                             <Binding Path="PositionMs" />
@@ -258,7 +258,7 @@
 
                         <!-- Estado vazio -->
                         <TextBlock Text="{l:Tr Timeline_NoTrack}"
-                                   Foreground="#6A6A6A"
+                                   Foreground="{DynamicResource TextDisabledBrush}"
                                    FontSize="12"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -269,23 +269,23 @@
             </Grid>
 
             <!-- ===================== Painel de edição do marcador selecionado ===================== -->
-            <Border Grid.Column="1" Margin="12,0,0,0" Padding="12,8" Background="#141414" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4">
+            <Border Grid.Column="1" Margin="12,0,0,0" Padding="12,8" Background="{DynamicResource InsetPanelBackgroundBrush}" BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1" CornerRadius="4">
                 <StackPanel>
-                    <TextBlock Text="{Binding SelectedSummary}" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding SelectedSummary}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
 
                     <!-- Banco / Posição / Tempo exato -->
                     <StackPanel Orientation="Horizontal" IsEnabled="{Binding HasSelection}">
-                        <TextBlock Text="{l:Tr Timeline_Bank}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Bank}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <ComboBox ItemsSource="{Binding Banks}" SelectedItem="{Binding EditBank}" Width="52" Height="22" />
 
-                        <TextBlock Text="{l:Tr Timeline_Pos}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Pos}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
                         <ComboBox ItemsSource="{Binding PositionOptions}"
                                   SelectedValuePath="Value"
                                   DisplayMemberPath="Label"
                                   SelectedValue="{Binding EditPosition}"
                                   Width="52" Height="22" />
 
-                        <TextBlock Text="{l:Tr Timeline_Time}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
+                        <TextBlock Text="{l:Tr Timeline_Time}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="10,0,5,0" />
                         <TextBox x:Name="TimestampBox"
                                  Text="{Binding EditTimestampText, UpdateSourceTrigger=PropertyChanged}"
                                  Width="92" Height="22"
@@ -299,7 +299,7 @@
                     <!-- Ajuste fino: cada clique move o marcador e salva -->
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
                                 ToolTip="{l:Tr Tip_TimelineNudge}">
-                        <TextBlock Text="{l:Tr Timeline_Nudge}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:Tr Timeline_Nudge}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <Button Content="−1s"  Command="{Binding NudgeCommand}" CommandParameter="-1000" Style="{StaticResource NudgeButtonStyle}" />
                         <Button Content="−100" Command="{Binding NudgeCommand}" CommandParameter="-100"  Style="{StaticResource NudgeButtonStyle}" />
                         <Button Content="−10"  Command="{Binding NudgeCommand}" CommandParameter="-10"   Style="{StaticResource NudgeButtonStyle}" />
@@ -313,14 +313,14 @@
                         <Button Content="{l:Tr Timeline_Delete}" Command="{Binding DeleteSelectedEventCommand}" Style="{StaticResource SmallTrackButtonStyle}" Height="22" Margin="6,0,0,0" />
                     </StackPanel>
 
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="#8A8A8A" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
 
             <!-- ===================== Faixa Backing: só em músicas com backing track =====================
                  A timeline e o MIDI seguem a música original; aqui se ajusta quando a backing entra. -->
             <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Padding="12,6"
-                    Background="#141414" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4"
+                    Background="{DynamicResource InsetPanelBackgroundBrush}" BorderBrush="{DynamicResource InsetBorderBrush}" BorderThickness="1" CornerRadius="4"
                     DataContext="{Binding Player}"
                     Visibility="{Binding HasBacking, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
@@ -330,8 +330,8 @@
 
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
                                 ToolTip="{l:Tr Tip_BackingOffset}">
-                        <TextBlock Text="{l:Tr Timeline_BackingOffset}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding BackingOffsetDisplay}" Foreground="#FFFFFF" FontSize="12" FontWeight="SemiBold"
+                        <TextBlock Text="{l:Tr Timeline_BackingOffset}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding BackingOffsetDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold"
                                    FontFamily="Consolas" MinWidth="72" VerticalAlignment="Center" Margin="0,0,10,0" />
                         <Button Content="−1s"  Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="-1000" Style="{StaticResource NudgeButtonStyle}" />
                         <Button Content="−100" Command="{Binding NudgeBackingOffsetCommand}" CommandParameter="-100"  Style="{StaticResource NudgeButtonStyle}" />
@@ -345,23 +345,23 @@
                     <!-- Volume próprio da backing (salvo na música) -->
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
                                 ToolTip="{l:Tr Tip_BackingVolume}">
-                        <TextBlock Text="{l:Tr Timeline_BackingVolume}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:Tr Timeline_BackingVolume}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
                         <!-- 0..150%: acima de 100% é reforço, para backings mais baixas que a mix original -->
                         <Slider Minimum="0" Maximum="{Binding BackingVolumeMaximum, Mode=OneTime}" Value="{Binding BackingVolume}" Width="110" VerticalAlignment="Center"
                                 Style="{StaticResource SpotifySliderStyle}" />
-                        <TextBlock Text="{Binding BackingVolumePercent, StringFormat={}{0}%}" Foreground="#B3B3B3" FontSize="11"
+                        <TextBlock Text="{Binding BackingVolumePercent, StringFormat={}{0}%}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"
                                    Width="34" Margin="6,0,0,0" VerticalAlignment="Center" />
                         <Button Content="100%" Command="{Binding ResetBackingVolumeCommand}" Style="{StaticResource NudgeButtonStyle}"
                                 ToolTip="{l:Tr Tip_BackingVolumeReset}" />
                     </StackPanel>
 
-                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding ListenToBoth}" Foreground="#FFFFFF" Cursor="Hand"
+                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding ListenToBoth}" Foreground="{DynamicResource TextPrimaryBrush}" Cursor="Hand"
                               VerticalAlignment="Center" Margin="16,0,0,0" ToolTip="{l:Tr Tip_ListenToBoth}">
                         <TextBlock Text="{l:Tr Timeline_ListenToBoth}" FontSize="11" />
                     </CheckBox>
 
                     <TextBlock Text="{Binding BackingFileName}" ToolTip="{Binding CurrentBacking.FilePath}"
-                               Foreground="#6A6A6A" FontSize="11" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextDisabledBrush}" FontSize="11" TextTrimming="CharacterEllipsis"
                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
                 </DockPanel>
 
@@ -380,7 +380,7 @@
                     <Button Content="{l:Tr Btn_UndoAlign}" Command="{Binding UndoCommand}" ToolTip="{l:Tr Tip_UndoAlign}"
                             Style="{StaticResource NudgeButtonStyle}" Padding="10,0" Margin="6,0,4,0"
                             Visibility="{Binding CanUndo, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock Text="{Binding StatusText}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" />
                 </StackPanel>
                 </StackPanel>
             </Border>

@@ -13,6 +13,12 @@ public sealed record BackingStartOption(AudioSourceMode Mode, string DisplayName
     public override string ToString() => DisplayName;
 }
 
+/// <summary>Uma opção de tema (Escuro / Claro / Seguir o Windows).</summary>
+public sealed record ThemeOption(AppTheme Theme, string DisplayName)
+{
+    public override string ToString() => DisplayName;
+}
+
 /// <summary>Uma opção da lista de idiomas. Código vazio = seguir o idioma do sistema.</summary>
 public sealed record LanguageOption(string Code, string DisplayName)
 {
@@ -36,6 +42,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private readonly CultureInfo _systemCulture;
     private string _selectedLanguageCode = string.Empty;
     private AudioSourceMode _backingStartMode = AudioSourceMode.Backing;
+    private AppTheme _theme = AppTheme.Dark;
 
     private AppSettings _savedSettings = AppSettings.Default;
     private double _hue;
@@ -185,6 +192,29 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Opções de tema: Escuro, Claro e Seguir o Windows.</summary>
+    public IReadOnlyList<ThemeOption> ThemeOptions =>
+    [
+        new(AppTheme.Dark, Loc.T("Settings_ThemeDark")),
+        new(AppTheme.Light, Loc.T("Settings_ThemeLight")),
+        new(AppTheme.System, Loc.T("Settings_ThemeSystem"))
+    ];
+
+    /// <summary>
+    /// Tema escolhido. Como a cor de destaque, é aplicado AO VIVO (pré-visualização);
+    /// "Salvar" grava, "Cancelar" (ou fechar a janela) volta ao tema salvo.
+    /// </summary>
+    public AppTheme Theme
+    {
+        get => _theme;
+        set
+        {
+            if (!SetProperty(ref _theme, AppThemes.Normalize(value))) return;
+            OnPropertyChanged(nameof(HasUnsavedChanges));
+            _themeService.ApplyTheme(_theme);
+        }
+    }
+
     private static string ToCode(string? language) => language ?? string.Empty;
     private static string? FromCode(string code) => string.IsNullOrEmpty(code) ? null : code;
 
@@ -192,7 +222,8 @@ public sealed class SettingsViewModel : ViewModelBase
         !string.Equals(AccentHex, _savedSettings.AccentColorHex, StringComparison.OrdinalIgnoreCase) ||
         IsBitPerfectEnabled != _savedSettings.ExclusiveMode ||
         SelectedLanguageCode != ToCode(_savedSettings.Language) ||
-        BackingStartMode != _savedSettings.BackingStartMode;
+        BackingStartMode != _savedSettings.BackingStartMode ||
+        Theme != AppThemes.Normalize(_savedSettings.Theme);
 
     public string StatusMessage
     {
@@ -209,6 +240,10 @@ public sealed class SettingsViewModel : ViewModelBase
     public async Task InitializeAsync()
     {
         _savedSettings = await _settingsRepository.LoadAsync();
+        // Tema antes da cor: o tom apagado da cor de destaque (forma de onda) depende do fundo.
+        _theme = AppThemes.Normalize(_savedSettings.Theme);
+        OnPropertyChanged(nameof(Theme));
+        _themeService.ApplyTheme(_theme);
         SetFromHex(_savedSettings.AccentColorHex);
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
@@ -272,12 +307,14 @@ public sealed class SettingsViewModel : ViewModelBase
             var exclusive = IsBitPerfectEnabled;
             var language = FromCode(SelectedLanguageCode);
             var backingStart = BackingStartMode;
+            var theme = Theme;
             _savedSettings = await _settingsRepository.UpdateAsync(s => s with
             {
                 AccentColorHex = accent,
                 ExclusiveMode = exclusive,
                 Language = language,
-                BackingStartMode = backingStart
+                BackingStartMode = backingStart,
+                Theme = theme
             });
             SettingsApplied?.Invoke(this, _savedSettings);
             if (_audioEngine is not null) _audioEngine.ExclusiveMode = exclusive;
@@ -308,5 +345,6 @@ public sealed class SettingsViewModel : ViewModelBase
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
         BackingStartMode = _savedSettings.BackingStartMode;
+        Theme = AppThemes.Normalize(_savedSettings.Theme); // reaplica o tema salvo se a prévia mudou
     }
 }

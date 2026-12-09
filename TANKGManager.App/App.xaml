@@ -9,6 +9,8 @@
         <ResourceDictionary.MergedDictionaries>
             <!-- Ícones vetoriais dos controles de mídia -->
             <ResourceDictionary Source="Resources/MediaIcons.xaml" />
+            <!-- Cores do tema (8F): este dicionário é trocado pelo do tema claro em tempo de execução -->
+            <ResourceDictionary Source="Themes/Dark.xaml" />
         </ResourceDictionary.MergedDictionaries>
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -19,10 +21,6 @@
         <local:SpacingToMarginConverter x:Key="SpacingToMargin" />
 
         <!-- ============ Tema escuro para campos de entrada (preto + texto branco) ============ -->
-        <SolidColorBrush x:Key="InputBackgroundBrush" Color="#000000" />
-        <SolidColorBrush x:Key="InputForegroundBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="InputBorderBrush" Color="#333333" />
-        <SolidColorBrush x:Key="InputHoverBorderBrush" Color="#5A5A5A" />
         <SolidColorBrush x:Key="InputFocusBorderBrush" Color="#1DB954" />
 
         <!-- ============ Cor de destaque (configurável em ⚙ Configurações) ============
@@ -32,13 +30,12 @@
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#1ED760" />
         <SolidColorBrush x:Key="AccentForegroundBrush" Color="#000000" />
         <SolidColorBrush x:Key="AccentMutedBrush" Color="#517658" />
-        <SolidColorBrush x:Key="InputHighlightBrush" Color="#2A2A2A" />
 
         <!-- ComboBox: template próprio, pois o template padrão do Windows ignora Background no estado fechado -->
         <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource InputForegroundBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="6,0,20,0" />
             <Setter Property="FontSize" Value="12" />
@@ -65,12 +62,12 @@
                                                   VerticalAlignment="Center"
                                                   Margin="0,0,7,0"
                                                   Data="M 0 0 L 4 4 L 8 0 Z"
-                                                  Fill="#B3B3B3" />
+                                                  Fill="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource InputHoverBorderBrush}" />
-                                                <Setter TargetName="Arrow" Property="Fill" Value="#FFFFFF" />
+                                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputHoverBorderBrush}" />
+                                                <Setter TargetName="Arrow" Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
                                             </Trigger>
                                             <Trigger Property="IsChecked" Value="True">
                                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusBorderBrush}" />
@@ -100,8 +97,8 @@
                                 <Border x:Name="DropDownBorder"
                                         MinWidth="{TemplateBinding ActualWidth}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                        Background="{StaticResource InputBackgroundBrush}"
-                                        BorderBrush="{StaticResource InputBorderBrush}"
+                                        Background="{DynamicResource InputBackgroundBrush}"
+                                        BorderBrush="{DynamicResource InputBorderBrush}"
                                         BorderThickness="1"
                                         Margin="0,1,0,0">
                                     <ScrollViewer SnapsToDevicePixels="True">
@@ -124,8 +121,8 @@
         </Style>
 
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource InputForegroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
             <Setter Property="Padding" Value="8,4" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -137,7 +134,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource InputHighlightBrush}" />
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource InputHighlightBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
@@ -151,11 +148,11 @@
 
         <!-- TextBox: template próprio para continuar preto inclusive quando desabilitado -->
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource InputForegroundBrush}" />
-            <Setter Property="CaretBrush" Value="{StaticResource InputForegroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InputForegroundBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource InputForegroundBrush}" />
             <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="4,0" />
             <Setter Property="FontSize" Value="12" />
@@ -178,7 +175,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource InputHoverBorderBrush}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputHoverBorderBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource InputFocusBorderBrush}" />
@@ -194,8 +191,8 @@
 
         <Style TargetType="Button" x:Key="ActionButtonStyle">
 
-            <Setter Property="Background" Value="#2A2A2A" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="12,7" />
             <Setter Property="Cursor" Value="Hand" />
@@ -210,7 +207,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#3A3A3A" />
+                                <Setter Property="Background" Value="{DynamicResource ControlHoverBackgroundBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -239,14 +236,14 @@
         </Style>
 
         <Style x:Key="SpotifySliderStyle" TargetType="Slider">
-            <Setter Property="Background" Value="#404040" />
+            <Setter Property="Background" Value="{DynamicResource SliderTrackBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
                         <Grid Margin="0,10">
                             <Border Name="TrackBackground" 
-                                    Background="#404040" 
+                                    Background="{DynamicResource SliderTrackBrush}" 
                                     Height="4" 
                                     CornerRadius="2" 
                                     VerticalAlignment="Center" />
@@ -267,7 +264,7 @@
                                     <Thumb Name="Thumb" Width="12" Height="12" Margin="-6,0">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="#FFFFFF" />
+                                                <Ellipse Fill="{DynamicResource SliderThumbBrush}" />
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -292,7 +289,7 @@
         </Style>
         <!-- Botões de mídia com ícone vetorial: o ícone usa a cor do Foreground do botão -->
         <Style x:Key="MediaIconButtonStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="#B3B3B3" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
@@ -312,7 +309,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="#FFFFFF" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -329,16 +326,6 @@
 
         <!-- ============ Etapa 8E: janela e barras de rolagem no tema do app ============
              Cores como recursos ({DynamicResource}), preparando o tema claro (8F). -->
-        <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#121212" />
-        <SolidColorBrush x:Key="WindowBorderBrush" Color="#2A2A2A" />
-        <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#0A0A0A" />
-        <SolidColorBrush x:Key="TitleBarForegroundBrush" Color="#B3B3B3" />
-        <SolidColorBrush x:Key="TitleBarInactiveForegroundBrush" Color="#6A6A6A" />
-        <SolidColorBrush x:Key="CaptionButtonHoverBrush" Color="#2A2A2A" />
-        <SolidColorBrush x:Key="CaptionButtonPressedBrush" Color="#3A3A3A" />
-        <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#C42B1C" />
-        <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#4D4D4D" />
-        <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#6E6E6E" />
 
         <!-- Barra de rolagem fina e escura; a alça ganha a cor de destaque ao passar o mouse sobre a barra -->
         <Style x:Key="ScrollBarThumbStyle" TargetType="Thumb">
@@ -449,7 +436,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource CaptionButtonHoverBrush}" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource CaptionButtonPressedBrush}" />
@@ -470,7 +457,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource CaptionCloseHoverBrush}" />
-                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                <Setter Property="Foreground" Value="{DynamicResource CaptionCloseHoverForegroundBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bg" Property="Opacity" Value="0.8" />
@@ -486,7 +473,7 @@
         <Style x:Key="TankWindowStyle" TargetType="Window">
             <Setter Property="controls:ThemedWindow.IsEnabled" Value="True" />
             <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="WindowChrome.WindowChrome">
                 <Setter.Value>
                     <WindowChrome CaptionHeight="32"

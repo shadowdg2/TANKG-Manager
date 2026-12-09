@@ -34,23 +34,20 @@ public sealed class AlbumCoverView : Grid
         set => SetValue(DecodePixelWidthProperty, value);
     }
 
-    private static readonly Brush PlaceholderBackground = Frozen(Color.FromRgb(0x28, 0x28, 0x28));
-    private static readonly Brush PlaceholderGlyph = Frozen(Color.FromRgb(0x6A, 0x6A, 0x6A));
-
     private readonly Image _image;
 
     public AlbumCoverView()
     {
         SnapsToDevicePixels = true;
-        Children.Add(new Border
+        // Capa vazia: cores do tema (seguem a troca Escuro/Claro).
+        var glyph = new TextBlock { Text = "♪" };
+        glyph.SetResourceReference(TextBlock.ForegroundProperty, "CoverPlaceholderGlyphBrush");
+        var placeholder = new Border
         {
-            Background = PlaceholderBackground,
-            Child = new Viewbox
-            {
-                Margin = new Thickness(6),
-                Child = new TextBlock { Text = "♪", Foreground = PlaceholderGlyph }
-            }
-        });
+            Child = new Viewbox { Margin = new Thickness(6), Child = glyph }
+        };
+        placeholder.SetResourceReference(Border.BackgroundProperty, "CoverPlaceholderBackgroundBrush");
+        Children.Add(placeholder);
 
         _image = new Image { Stretch = Stretch.UniformToFill };
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
@@ -62,13 +59,6 @@ public sealed class AlbumCoverView : Grid
     {
         var width = DecodePixelWidth > 0 ? DecodePixelWidth : (int)Math.Ceiling(double.IsNaN(Width) ? 128 : Width * 2);
         _image.Source = AlbumArtImageCache.Load(ImagePath, width);
-    }
-
-    private static Brush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
     }
 }
 

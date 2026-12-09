@@ -293,4 +293,58 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(string.Empty, sut.SelectedLanguageCode);
         Assert.Equal(Loc.SourceLanguage, Loc.CurrentLanguage);
     }
+
+    [Fact]
+    public async Task Theme_IsAppliedOnStart_PreviewedLive_SavedAndCancelled()
+    {
+        _stored = _stored with { Theme = AppTheme.Light };
+        var themes = new List<AppTheme>();
+        _theme.Setup(t => t.ApplyTheme(It.IsAny<AppTheme>())).Callback<AppTheme>(themes.Add);
+        var sut = CreateSut();
+
+        await sut.InitializeAsync();
+        Assert.Equal(AppTheme.Light, sut.Theme);
+        Assert.Equal([AppTheme.Light], themes); // aplicado ao abrir o app
+        Assert.Equal(3, sut.ThemeOptions.Count);
+        Assert.False(sut.HasUnsavedChanges);
+
+        // Prévia ao vivo: aplica na hora, mas só grava ao Salvar.
+        sut.Theme = AppTheme.System;
+        Assert.Equal(AppTheme.System, themes.Last());
+        Assert.True(sut.HasUnsavedChanges);
+        Assert.Equal(AppTheme.Light, _stored.Theme);
+
+        await sut.SaveAsync();
+        Assert.Equal(AppTheme.System, _stored.Theme);
+        Assert.False(sut.HasUnsavedChanges);
+
+        // Cancelar volta ao tema salvo e o reaplica.
+        sut.Theme = AppTheme.Dark;
+        sut.Cancel();
+        Assert.Equal(AppTheme.System, sut.Theme);
+        Assert.Equal(AppTheme.System, themes.Last());
+    }
+
+    [Fact]
+    public async Task Theme_IsAppliedBeforeTheAccentColor()
+    {
+        var order = new List<string>();
+        _theme.Setup(t => t.ApplyTheme(It.IsAny<AppTheme>())).Callback(() => order.Add("theme"));
+        _theme.Setup(t => t.ApplyAccentColor(It.IsAny<string>())).Callback(() => order.Add("accent"));
+
+        await CreateSut().InitializeAsync();
+
+        Assert.Equal("theme", order.First()); // o tom apagado da cor depende do fundo
+    }
+
+    [Fact]
+    public void Theme_InvalidValue_BecomesDark()
+    {
+        var sut = CreateSut();
+        sut.Theme = AppTheme.Light;
+
+        sut.Theme = (AppTheme)77;
+
+        Assert.Equal(AppTheme.Dark, sut.Theme);
+    }
 }

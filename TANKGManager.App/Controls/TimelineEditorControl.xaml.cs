@@ -178,9 +178,6 @@ public partial class TimelineEditorControl : UserControl
             RedrawRuler();
     }
 
-    private static readonly Brush TickBrush = CreateFrozenBrush(0x55, 0x55, 0x55);
-    private static readonly Brush TickLabelBrush = CreateFrozenBrush(0x8A, 0x8A, 0x8A);
-
     private void RedrawRuler()
     {
         RulerCanvas.Children.Clear();
@@ -194,30 +191,21 @@ public partial class TimelineEditorControl : UserControl
         {
             var x = TimelineMath.MsToPixels(t, total, width);
 
-            RulerCanvas.Children.Add(new Line
-            {
-                X1 = x, X2 = x, Y1 = 12, Y2 = 18,
-                Stroke = TickBrush,
-                StrokeThickness = 1
-            });
+            // Cores do tema: seguem a troca Escuro/Claro sem precisar redesenhar a régua.
+            var tick = new Line { X1 = x, X2 = x, Y1 = 12, Y2 = 18, StrokeThickness = 1 };
+            tick.SetResourceReference(Shape.StrokeProperty, "TimelineTickBrush");
+            RulerCanvas.Children.Add(tick);
 
             var label = new TextBlock
             {
                 Text = TimelineMath.FormatRulerLabel(t),
-                Foreground = TickLabelBrush,
                 FontSize = 10
             };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             Canvas.SetLeft(label, x + 3);
             Canvas.SetTop(label, 0);
             RulerCanvas.Children.Add(label);
         }
-    }
-
-    private static Brush CreateFrozenBrush(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     #endregion

@@ -129,6 +129,13 @@ public static class ColorMath
     public static RgbColor Muted(RgbColor accent) => Mix(new RgbColor(0x5A, 0x5A, 0x5A), accent, 0.3);
 
     /// <summary>
+    /// Versão discreta da cor de destaque para o tema escolhido: no Claro, mistura com um cinza
+    /// claro (o cinza escuro do tema Escuro pesaria demais sobre fundo branco).
+    /// </summary>
+    public static RgbColor Muted(RgbColor accent, bool lightTheme) =>
+        lightTheme ? Mix(new RgbColor(0xB4, 0xB4, 0xB4), accent, 0.4) : Muted(accent);
+
+    /// <summary>
     /// Converte um ponto relativo ao CENTRO da roda (y para baixo, como na tela) em Matiz/Saturação.
     /// Matiz 0° à direita, crescendo no sentido anti-horário. Saturação = distância / raio, limitada a 1.
     /// </summary>

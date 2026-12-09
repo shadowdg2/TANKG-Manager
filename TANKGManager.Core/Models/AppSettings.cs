@@ -14,6 +14,7 @@ namespace TANKGManager.Core.Models;
 /// Como começam as músicas com backing track (biblioteca e setlists) quando o usuário ainda não
 /// escolheu Original/Backing naquela música.
 /// </param>
+/// <param name="Theme">Tema visual: Escuro, Claro ou seguir o Windows.</param>
 /// <param name="AlbumZoom">Zoom das capas na página de Álbuns (slider; 1 = tamanho original).</param>
 public sealed record AppSettings(
     string AccentColorHex,
@@ -22,7 +23,8 @@ public sealed record AppSettings(
     bool ExclusiveMode = false,
     string? Language = null,
     AudioSourceMode BackingStartMode = AudioSourceMode.Backing,
-    double AlbumZoom = AlbumGridLayout.DefaultZoom)
+    double AlbumZoom = AlbumGridLayout.DefaultZoom,
+    AppTheme Theme = AppTheme.Dark)
 {
     public static AppSettings Default { get; } = new(ColorMath.DefaultAccentHex);
 }
