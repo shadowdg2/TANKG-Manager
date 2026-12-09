@@ -43,11 +43,12 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ## 📥 Installation
 
-1. Download `TANK-G-Manager-v1.0.3-win-x64.zip` from the [Releases](../../releases) page.
-2. Extract the folder to a permanent place, for example `C:\Programs\TANK-G Manager`.
-3. Run `TANKGManager.App.exe`. To create a shortcut, right-click the `.exe` and choose **Show more options → Send to → Desktop (create shortcut)**.
+1. Download `TANK-G-Manager-v1.0.4-win-x64.zip` from the [Releases](../../releases) page and extract it.
+2. Double-click `setup.exe` and click **Next**.
+3. On the last screen, keep **Launch TANK-G Manager** and **Create a desktop shortcut** checked (or uncheck them) and click **Finish**.
 
-> You don't need to install .NET: everything is included in the package.
+> You don't need to install .NET or be an administrator: everything is included in the setup.
+> To update, run the setup of the new version: your library, setlists and presets are kept. To uninstall, use Windows **Add or remove programs**.
 > Windows SmartScreen may show an "unrecognized app" warning because the app is not digitally signed. If so, click **More info → Run anyway**.
 
 **Requirements:** Windows 10 or 11 (64-bit). A TANK-G (or any other MIDI interface) connected over USB is optional: the player works without it.
@@ -158,7 +159,7 @@ dotnet run --project TANKGManager.App
 ```
 
 - `Instalar TANK-G.cmd` installs the app on your own PC (in `%LocalAppData%\Programs`) and creates shortcuts.
-- `Gerar-Release.ps1` builds the self-contained `.zip` in `release\` to attach to a GitHub Release.
+- `Gerar-Release.ps1` builds the installer (`installer\TANK-G-Manager.iss`, needs [Inno Setup](https://jrsoftware.org/isdl.php) 6 or 7) and puts it as `setup.exe` inside the `.zip` in `release\`, to attach to a GitHub Release.
 
 **Translations** live in `TANKGManager.Core/Localization/Translations.*.cs`, one file per language. To add a language, copy `Translations.En.cs`, translate the values and register it in `Loc.cs` (`SupportedLanguages` and `Tables`). A test checks that every language has all the keys and placeholders.
 

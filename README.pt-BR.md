@@ -39,11 +39,12 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ## 📥 Instalação (usuário final)
 
-1. Baixe o arquivo `TANK-G-Manager-v1.0.3-win-x64.zip` na página de [Releases](../../releases).
-2. Extraia a pasta em um lugar definitivo, por exemplo `C:\Programas\TANK-G Manager`.
-3. Abra `TANKGManager.App.exe`. Para criar um atalho, clique com o botão direito no `.exe` e escolha **Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)**.
+1. Baixe o arquivo `TANK-G-Manager-v1.0.4-win-x64.zip` na página de [Releases](../../releases) e extraia.
+2. Dê dois cliques em `setup.exe` e clique em **Avançar**.
+3. Na última tela, deixe marcados (ou desmarque) **Executar TANK-G Manager** e **Criar um ícone na área de trabalho** e clique em **Concluir**.
 
-> Não é preciso instalar o .NET: o pacote já vem com tudo.
+> Não é preciso instalar o .NET nem ser administrador: o instalador já vem com tudo.
+> Para atualizar, rode o setup da versão nova: biblioteca, setlists e presets são mantidos. Para desinstalar, use **Adicionar ou remover programas** do Windows.
 > O Windows SmartScreen pode avisar "aplicativo não reconhecido" porque o app não tem assinatura digital. Nesse caso, clique em **Mais informações → Executar assim mesmo**.
 
 **Requisitos:** Windows 10 ou 11 (64 bits). Uma TANK-G (ou outra interface MIDI) ligada via USB é opcional, porque o player funciona sem ela.
@@ -154,7 +155,7 @@ dotnet run --project TANKGManager.App
 ```
 
 - `Instalar TANK-G.cmd` instala no próprio PC, em `%LocalAppData%\Programs`, e cria atalhos.
-- `Gerar-Release.ps1` gera o `.zip` self-contained em `release\` para anexar ao GitHub Release.
+- `Gerar-Release.ps1` gera o instalador (`installer\TANK-G-Manager.iss`, precisa do [Inno Setup](https://jrsoftware.org/isdl.php) 6 ou 7) e o coloca como `setup.exe` dentro do `.zip` em `release\`, para anexar ao GitHub Release.
 
 Mais detalhes de arquitetura em [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 

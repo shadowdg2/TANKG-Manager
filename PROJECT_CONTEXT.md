@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (zoom dos álbuns), 8E (janela e barras no tema), 8F (tema claro) e 8B (BPM e contagem) concluídas. A 8C (troca Original ↔ Backing) foi tentada e **adiada** (fica no escopo para o futuro). Ver seção 13.  
+> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (zoom dos álbuns), 8E (janela e barras no tema), 8F (tema claro) e 8B (BPM e contagem) concluídas; player centralizado e instalador simples; **versão 1.0.4 preparada** (ver 13.11). A 8C (troca Original ↔ Backing) foi tentada e **adiada** (fica no escopo para o futuro). Ver seção 13.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -657,6 +657,12 @@ Cada etapa termina com build/testes limpos, relatório e teste do usuário; comm
 3. Motor de áudio: troca de fonte no ponto exato (com crossfade, se escolhido), também ao pular na barra de progresso.
 4. Timeline: linha de marcadores de fonte (criar, mover, excluir, marcação rápida por tecla).
 5. Textos nos 5 idiomas, testes, README.
+
+### 13.11 Player centralizado, instalador simples e versão 1.0.4 (concluídos e validados)
+- **Player:** colunas laterais iguais (`*`, `2*` com MaxWidth 500, `*`) deixam botões e barra no centro; tempos com a mesma largura dos dois lados da barra; BPM foi para a linha do artista, ao lado da afinação. A saída de áudio saiu do player e foi para Configurações › Áudio (`SettingsViewModel.Player`, vale na hora, lista atualizada ao abrir as Configurações). Textos `Settings_OutputDevice*` nos 5 idiomas.
+- **Seek por clique:** com `IsMoveToPointEnabled` o Slider marca o clique como tratado, e o `PreviewMouseDown`/`Up` comum não disparava (o seek não começava e a barra voltava). Os handlers são registrados em `MainWindow.xaml.cs` com `handledEventsToo`. O template `SpotifySliderStyle` ganhou fundo transparente para a área toda receber o clique.
+- **Instalador:** `installer/TANK-G-Manager.iss` (Inno Setup 6/7, chamado pelo `Gerar-Release.ps1`). Bem-vindo → Avançar → Concluir; sem página de pasta, grupo, idioma ou "pronto"; `PrivilegesRequired=lowest`, instala em `%LocalAppData%\Programs\TANK-G Manager`; idioma do assistente pelo Windows (pt/en/es/fr/de). Na tela final, "Executar" e "Criar um ícone na área de trabalho" (caixa criada no `[Code]`; desmarcada numa atualização, remove o atalho antigo). `AppId` fixo — não mudar, é o que faz a versão nova atualizar a anterior. O zip da release contém só `setup.exe`.
+- **Versão 1.0.4:** `<Version>1.0.4</Version>`; `release/TANK-G-Manager-v1.0.4-win-x64.zip`. Banco atualizado sozinho (esquema 7 → 8). Notas em `docs/release-notes/v1.0.4.md`. Conteúdo: 8D, 8E, 8F, 8B, player centralizado, seek por clique, instalador.
 
 ### 13.3 Versão 1.0.3
 - `<Version>1.0.3</Version>` no csproj; `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.3-win-x64.zip`. O banco é atualizado sozinho ao abrir (da versão 4 para a 7 do esquema), sem perder dados: os presets existentes viram o mapa padrão de cada música.
