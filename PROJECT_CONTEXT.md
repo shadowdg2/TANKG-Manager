@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Próxima: 8B (BPM e contagem antes do play), seção 13.  
+> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (densidade dos álbuns), 8E (janela e barras no tema) e 8F (tema claro); depois 8B (BPM e contagem) e 8C (troca Original ↔ Backing). Ver seção 13.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -553,7 +553,7 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
   - **Testes:** 493 no total (sinais sintéticos com offset positivo, negativo e taxas diferentes; deriva por trecho repetido; músicas diferentes não são confiáveis; FFT conferida com a soma direta; leitura de WAV, progresso e cancelamento; fluxo do botão).
 - **Resultado com arquivos reais (teste do usuário):** "The Little Things Give You Away" ficou perfeita. Em "Chelsea Smile", "Faint" e "Somewhere I Belong" nenhum offset alinha a música inteira, nem de ouvido: as backings baixadas têm pequenas variações de andamento (microvariações), que não aparecem como deriva nos três trechos medidos. É limite do arquivo, não do alinhamento. Por isso o app avisa (dica do botão, resultado, diálogos de confiança baixa e de deriva) que o problema pode ser o arquivo, e o README recomenda gerar a backing a partir da música original com uma ferramenta de separação de faixas (Ultimate Vocal Remover ou Demucs, modelo htdemucs_6s), que fica alinhada com offset 0.
 
-## 13. Próximas adições (pedidas em 2026-12-08; cada uma começa só com autorização do usuário)
+## 13. Próximas adições (pedidas em 2026-12-08 e 2026-12-09; cada uma começa só com autorização do usuário)
 
 ### 13.1 Etapa 8A — controles de mídia pelo teclado (concluída e validada)
 - Atalhos no estilo do Spotify, valendo na janela do app:
@@ -571,6 +571,59 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - **Contagem antes de começar:** opção para que músicas com BPM definido, ao dar play, esperem **um compasso** antes de a música começar, com um **metrônomo** tocando nesse compasso (ex.: 4 cliques em 4/4). Serve para dar tempo de pegar a palheta e entrar no tempo.
 - A definir na hora da etapa: onde ligar/desligar a opção (geral, por música e/ou por setlist), fórmula de compasso (padrão 4/4), volume do clique, e se a contagem vale também ao trocar de música na setlist e ao retomar de uma pausa.
 - O MIDI/presets continuam no tempo da música: a contagem acontece antes do 00:00.
+
+### 13.4 Etapa 8C — marcadores de troca Original ↔ Backing na timeline (escopo, não iniciada)
+- **Motivo:** as ferramentas de separação de faixas costumam levar junto com a guitarra outros instrumentos parecidos (violinos, sintetizadores, teclados). Nos trechos em que esses instrumentos tocam sem a guitarra, a backing fica em silêncio ou vazia. Nesses momentos é melhor tocar a **original**, e voltar para a **backing** quando a guitarra entra.
+- **Proposta:** um novo tipo de marcador na timeline, como os de preset MIDI, mas que troca a fonte de áudio: "Original" ou "Backing" a partir daquele ponto. Durante a reprodução, o player troca sozinho, na hora, como a chave **Original | Backing** já faz.
+- **Ideias para decidir na hora da etapa:**
+  - em que faixa os marcadores ficam (uma linha própria na timeline, para não misturar com os presets) e se ficam por música ou por mapa;
+  - troca seca ou com um crossfade curto (ex.: 20–50 ms) para não dar clique;
+  - o que acontece se o usuário mexer na chave Original | Backing durante a música (desliga os marcadores até a próxima música, ou só até o próximo marcador);
+  - como isso convive com o mapa da backing (7D): os marcadores seguem o tempo da original, que é o relógio do player;
+  - a marcação rápida (tecla, como o "Marcar (M)") para criar os pontos ouvindo a música.
+- Só vale para músicas com backing vinculada; sem marcadores, tudo funciona como hoje.
+
+### 13.5 Escopo da sessão de 2026-12-09 — visual (etapas 8D a 8F; cada uma começa só com autorização)
+- **8D — densidade dos álbuns:** na página de álbuns, uma opção para mostrar mais álbuns no mesmo espaço (ex.: Confortável / Compacta / Muito compacta: capas menores e menos espaço entre os cartões). Fica salva nas configurações. Não muda o resto da biblioteca.
+- **8E — janela e barras combinando com o tema:** barras de rolagem no estilo do app (finas, escuras, com a cor de destaque ao passar o mouse) em todas as listas; cabeçalho da janela (barra de título) e botões minimizar/maximizar/fechar no tema do app, inclusive nas janelas de diálogo e de configurações. A ver na hora: barra de título própria (`WindowChrome`, mantendo arrastar, duplo clique para maximizar, encaixe do Windows e redimensionar pelas bordas) ou só a barra do Windows em modo escuro (atributo do DWM), que é mais simples e mantém o comportamento nativo.
+- **8F — tema claro:** opção Escuro / Claro (e talvez "Seguir o Windows") em Configurações, aplicada na hora e salva. **É a maior das três:** hoje há cerca de 150 cores fixas nos XAML (ex.: `#121212`, `#B3B3B3`); antes é preciso transformar essas cores em recursos de tema (`DynamicResource`), como já é feito com a cor de destaque, e então criar a paleta clara. Inclui barras de rolagem, timeline, forma de onda e diálogos. Por isso fica por último: a 8E já cria os estilos de janela e barras usando os recursos de tema.
+- **Ordem sugerida:** 8D (pequena e isolada) → 8E → 8F. As etapas 8B (BPM) e 8C (troca Original ↔ Backing) continuam no escopo, para depois ou quando o usuário pedir.
+
+### 13.6 Plano de execução das etapas 8B a 8F (ordem: 8D → 8E → 8F → 8B → 8C)
+Cada etapa termina com build/testes limpos, relatório e teste do usuário; commit e documentação só depois.
+
+**8D — densidade dos álbuns**
+1. `AppSettings.AlbumDensity` (Confortável / Compacta / Muito compacta), salva com as outras configurações.
+2. ViewModel expõe o tamanho da capa e o espaçamento de cada densidade (regra fora do XAML).
+3. Seletor na página de álbuns (e na aba Artistas, se usar a mesma grade); a grade usa os valores do ViewModel.
+4. Textos nos 5 idiomas, testes da configuração e do cálculo, README.
+
+**8E — janela e barras no tema** (decidir antes: barra de título própria ou barra do Windows em modo escuro)
+1. Estilo global de `ScrollBar` (fina, escura, destaque ao passar o mouse) em `App.xaml`, valendo para todas as listas.
+2. Barra de título: (a) modo escuro do DWM em todas as janelas, ou (b) `WindowChrome` com cabeçalho e botões próprios, mantendo arrastar, duplo clique, encaixe e redimensionar.
+3. Aplicar na janela principal, Configurações e diálogos do `WpfUserInteractionService`.
+4. Cores do estilo já como recursos de tema (preparando a 8F); conferir em telas com escala 100%/150%.
+
+**8F — tema claro**
+1. Levantar as ~150 cores fixas dos XAML e agrupar em papéis (fundo, painel, borda, texto principal, texto secundário...).
+2. Criar os recursos de tema (`DynamicResource`) e trocar as cores fixas por eles, sem mudar o visual escuro (verificação visual tela a tela).
+3. Paleta clara + `AppSettings.Theme` (Escuro / Claro / Seguir o Windows) e troca na hora pelas Configurações.
+4. Partes desenhadas em código (forma de onda, marcadores da timeline, barra de título da 8E) seguindo o tema.
+5. Textos nos 5 idiomas, testes da configuração, README e novas capturas se necessário.
+
+**8B — BPM e contagem antes do play**
+1. Detector de BPM no Infrastructure reaproveitando o envelope de ataques da 7E (autocorrelação + escolha entre metade/dobro); testes com sinais sintéticos de BPM conhecido.
+2. `Tracks.Bpm` (migração 8) e edição do valor (detectar / digitar / ½ / ×2) pelo botão direito na música.
+3. Decidir com o usuário: onde ligar a contagem (geral / música / setlist), compasso, volume do clique, se vale na troca de música da setlist e ao retomar.
+4. Motor de áudio: um compasso de cliques (gerados em código, sem arquivo) antes do 00:00; o MIDI/presets só começam no 00:00.
+5. Textos nos 5 idiomas, testes, README.
+
+**8C — marcadores de troca Original ↔ Backing**
+1. Decidir com o usuário: linha própria na timeline, por música ou por mapa, troca seca ou crossfade curto, o que a chave manual faz durante a música.
+2. Modelo e banco (migração) dos marcadores de fonte, no tempo da original.
+3. Motor de áudio: troca de fonte no ponto exato (com crossfade, se escolhido), também ao pular na barra de progresso.
+4. Timeline: linha de marcadores de fonte (criar, mover, excluir, marcação rápida por tecla).
+5. Textos nos 5 idiomas, testes, README.
 
 ### 13.3 Versão 1.0.3
 - `<Version>1.0.3</Version>` no csproj; `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.3-win-x64.zip`. O banco é atualizado sozinho ao abrir (da versão 4 para a 7 do esquema), sem perder dados: os presets existentes viram o mapa padrão de cada música.
