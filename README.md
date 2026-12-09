@@ -10,10 +10,13 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ## 📸 Screenshots
 
-> The screenshots show the interface in Portuguese. Choose your language in ⚙ Settings.
+> The app is available in English, Portuguese, Spanish, French and German. Choose your language in ⚙ Settings.
 
 **Library with albums, timeline and player**
 ![Main window with albums, preset timeline and player](docs/screenshots/1.png)
+
+**Light theme:** Dark, Light or Follow Windows, in ⚙ Settings
+![Main window in the light theme](docs/screenshots/1-light.png)
 
 **Timeline:** each marker switches the TANK-G preset at an exact point of the song
 ![Timeline editor with preset markers over the waveform](docs/screenshots/2.png)
@@ -21,8 +24,8 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 **Setlist with a custom order:** drag songs to reorder them
 ![Setlist being reordered by dragging](docs/screenshots/3.png)
 
-**Settings:** accent color and bit-perfect playback
-<img src="docs/screenshots/4.png" alt="Settings window with color wheel and bit-perfect option" width="420">
+**Settings in sections:** accent color, theme and language; audio, count-in and BPM
+<img src="docs/screenshots/4.png" alt="Settings window, Appearance section with color wheel, theme and language" width="420">
 
 **Multiple preset maps:** e.g. "Rhythm" and "Lead" for the same song, from the **Maps ▾** menu
 ![Timeline with the Maps menu open: new, duplicate, rename, create backing map, delete](docs/screenshots/5.png)
@@ -36,8 +39,11 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 **Guitar tuning per song:** pick a category and a tuning, or type a custom one
 <img src="docs/screenshots/8.png" alt="Tuning dialog with the 6-string drop category open" width="420">
 
-**Tuning and backing badges in the song list**
-![Setlist showing BT and tuning badges next to each song](docs/screenshots/9.png)
+**Tuning, backing and BPM in the song list**
+![Setlist showing BT and tuning badges and the BPM next to each song](docs/screenshots/9.png)
+
+**BPM and count-in:** type the tempo or detect it from the audio; one bar of clicks can play before the song
+<img src="docs/screenshots/10.png" alt="BPM dialog with Detect, half and double buttons and the song's count-in option" width="420">
 
 ---
 

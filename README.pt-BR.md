@@ -11,14 +11,17 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 **Biblioteca com álbuns, linha do tempo e player**
 ![Tela principal com álbuns, linha do tempo de presets e player](docs/screenshots/1.png)
 
+**Tema claro:** Escuro, Claro ou Seguir o Windows, em ⚙ Configurações
+![Tela principal no tema claro](docs/screenshots/1-light.png)
+
 **Linha do tempo:** cada marcador troca o preset da TANK-G no momento exato da música
 ![Editor de linha do tempo com marcadores de preset sobre a forma de onda](docs/screenshots/2.png)
 
 **Setlist com ordem personalizada:** arraste as músicas para reordenar
 ![Setlist sendo reordenada por arrastar](docs/screenshots/3.png)
 
-**Configurações:** cor de destaque e reprodução bit-perfect
-<img src="docs/screenshots/4.png" alt="Janela de configurações com roda de cores e opção bit-perfect" width="420">
+**Configurações em seções:** cor de destaque, tema e idioma; áudio, contagem e BPM
+<img src="docs/screenshots/4.png" alt="Configurações, seção Aparência com roda de cores, tema e idioma" width="420">
 
 **Vários mapas de presets:** por exemplo "Base" e "Solo" na mesma música, pelo menu **Mapas ▾**
 ![Linha do tempo com o menu Mapas aberto: novo, duplicar, renomear, criar mapa da backing, excluir](docs/screenshots/5.png)
@@ -32,8 +35,11 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 **Afinação por música:** escolha a categoria e a afinação, ou digite uma personalizada
 <img src="docs/screenshots/8.png" alt="Janela de afinação com a categoria 6 cordas drop aberta" width="420">
 
-**Selos de afinação e de backing na lista de músicas**
-![Setlist mostrando os selos BT e de afinação ao lado de cada música](docs/screenshots/9.png)
+**Afinação, backing e BPM na lista de músicas**
+![Setlist mostrando os selos BT e de afinação e o BPM ao lado de cada música](docs/screenshots/9.png)
+
+**BPM e contagem:** digite o andamento ou detecte pelo áudio; um compasso de cliques pode tocar antes da música
+<img src="docs/screenshots/10.png" alt="Janela de BPM com Detectar, ½, ×2 e a opção de contagem da música" width="420">
 
 ---
 
