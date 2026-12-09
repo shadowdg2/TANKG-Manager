@@ -32,15 +32,28 @@ public sealed class NAudioWaveformService : IWaveformService
         ArgumentNullException.ThrowIfNull(track);
 
         var cacheKey = string.IsNullOrWhiteSpace(track.FileHash) ? track.FilePath : track.FileHash;
+        if (track.IsOffline)
+            return _cache.TryGetValue(cacheKey, out var offlineCached) ? offlineCached : null;
+        return await GetCachedAsync(cacheKey, track.FilePath, cancellationToken);
+    }
+
+    public Task<WaveformData?> GetFileWaveformAsync(string filePath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        return GetCachedAsync("file:" + Path.GetFullPath(filePath).ToUpperInvariant(), filePath, cancellationToken);
+    }
+
+    private async Task<WaveformData?> GetCachedAsync(string cacheKey, string filePath, CancellationToken cancellationToken)
+    {
         if (_cache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        if (track.IsOffline || !File.Exists(track.FilePath))
+        if (!File.Exists(filePath))
             return null;
 
         try
         {
-            var data = await Task.Run(() => Decode(track.FilePath, cancellationToken), cancellationToken);
+            var data = await Task.Run(() => Decode(filePath, cancellationToken), cancellationToken);
             _cache[cacheKey] = data;
             return data;
         }

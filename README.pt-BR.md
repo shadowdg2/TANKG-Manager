@@ -74,6 +74,8 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 **Opcional: um mapa por setlist.** A maioria das pessoas não precisa disso. Se quiser, clique com o botão direito na setlist → **Mapa de presets...** e escolha um nome de mapa (ex.: "Base"). Tocando essa setlist, as músicas que têm um mapa com esse nome usam esse mapa; as outras usam o mapa escolhido nelas. Escolha "O mapa escolhido em cada música" para desligar.
 
+**Mapa da backing (quando a backing se desalinha).** Algumas backings ficam alinhadas no começo e desalinhadas no fim (outro andamento, trecho cortado ou repetido), e um offset único não resolve. Na timeline, **Mapas ▾ → Criar mapa da backing a partir deste...** copia o mapa em uso para o tempo da própria backing, já deslocado pelo offset atual; depois é só corrigir os pontos que saíram do lugar. Ao editar esse mapa, a timeline mostra a forma de onda e o tempo da backing (selo "tempo da backing"). Cada posição da chave **Original | Backing** do player guarda o seu mapa: com a chave em Backing toca o mapa da backing (ele aparece com "· BT"); em Original ele fica escondido e tocam os mapas normais.
+
 ### 7. Backing tracks (tocar sem a guitarra)
 - Vincule uma versão da música **sem guitarra** (por exemplo, baixada do YouTube) pelo **botão direito → Backing track...**. Formatos aceitos: MP3, M4A, WAV e FLAC. Arquivos WEBM/OPUS precisam ser convertidos para MP3 antes.
 - Músicas com backing mostram o selo **BT**. No player, a chave **Original | Backing** troca o áudio na hora, e a escolha fica salva naquela música.

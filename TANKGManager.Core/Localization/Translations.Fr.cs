@@ -320,6 +320,16 @@ internal static partial class Translations
         ["Dlg_SetlistPresetMapTitle"] = "Carte de presets — {0}",
         ["Dlg_SetlistPresetMapPrompt"] = "Facultatif : choisissez une carte par son nom pour cette setlist (ex. : « Rythmique »). Les titres sans carte de ce nom utilisent leur propre carte.",
         ["Status_SetlistPresetMap"] = "Setlist « {0} » : utilise la carte « {1} » dans les titres qui l'ont.",
-        ["Status_SetlistPresetMapEachSong"] = "Setlist « {0} » : chaque titre utilise sa propre carte."
+        ["Status_SetlistPresetMapEachSong"] = "Setlist « {0} » : chaque titre utilise sa propre carte.",
+        ["Timeline_MapNewBacking"] = "Créer une carte de la backing à partir de celle-ci...",
+        ["Tip_TimelineMapNewBacking"] = "Copie cette carte dans le temps de la backing, déjà décalée de l'offset actuel. À utiliser quand la backing se décale au fil du titre.",
+        ["Timeline_MapBackingBadge"] = "temps de la backing",
+        ["Tip_TimelineMapBacking"] = "Cette carte suit le temps de la backing : la timeline affiche sa forme d'onde et son temps, et le MIDI utilise cette carte quand le sélecteur du lecteur est sur Backing.",
+        ["Dlg_PresetMapBackingTitle"] = "Carte de la backing",
+        ["Dlg_PresetMapBackingPrompt"] = "Crée une copie de « {0} » dans le temps de la backing, déjà décalée de l'offset actuel ({1}). Il suffit ensuite de corriger les points décalés. Nom de la nouvelle carte :",
+        ["Dlg_PresetMapBackingCreated"] = "La carte « {0} » suit le temps de la backing. Elle apparaît sur la timeline et joue quand le sélecteur du lecteur est sur Backing.",
+        ["PresetMap_BackingName"] = "{0} (backing)",
+        ["Err_PresetMapBackingOnOriginal"] = "Une carte de la backing ne peut jouer qu'avec le sélecteur sur Backing.",
+        ["Err_PresetMapNoBacking"] = "Ce titre n'a pas de backing track."
     };
 }

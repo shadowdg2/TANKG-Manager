@@ -335,6 +335,16 @@ internal static partial class Translations
         ["Dlg_SetlistPresetMapTitle"] = "Mapa de presets — {0}",
         ["Dlg_SetlistPresetMapPrompt"] = "Opcional: escolha um mapa pelo nome para esta setlist (ex.: \"Base\"). Músicas que não têm um mapa com esse nome usam o mapa escolhido nelas.",
         ["Status_SetlistPresetMap"] = "Setlist \"{0}\": usa o mapa \"{1}\" nas músicas que tiverem.",
-        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": cada música usa o próprio mapa."
+        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": cada música usa o próprio mapa.",
+        ["Timeline_MapNewBacking"] = "Criar mapa da backing a partir deste...",
+        ["Tip_TimelineMapNewBacking"] = "Copia este mapa para o tempo da backing, já deslocado pelo offset atual. Use quando a backing se desalinha ao longo da música.",
+        ["Timeline_MapBackingBadge"] = "tempo da backing",
+        ["Tip_TimelineMapBacking"] = "Este mapa segue o tempo da backing: a timeline mostra a forma de onda e o tempo dela, e o MIDI usa este mapa quando a chave do player está em Backing.",
+        ["Dlg_PresetMapBackingTitle"] = "Mapa da backing",
+        ["Dlg_PresetMapBackingPrompt"] = "Cria uma cópia de \"{0}\" no tempo da backing, já deslocada pelo offset atual ({1}). Depois é só corrigir os pontos que saíram do lugar. Nome do novo mapa:",
+        ["Dlg_PresetMapBackingCreated"] = "O mapa \"{0}\" segue o tempo da backing. Ele aparece na timeline e toca quando a chave do player estiver em Backing.",
+        ["PresetMap_BackingName"] = "{0} (backing)",
+        ["Err_PresetMapBackingOnOriginal"] = "Um mapa da backing só pode tocar com a chave em Backing.",
+        ["Err_PresetMapNoBacking"] = "Esta música não tem backing track."
     };
 }

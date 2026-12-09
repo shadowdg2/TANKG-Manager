@@ -64,11 +64,21 @@
                 <TextBlock Text="{l:Tr Timeline_MapLabel}" Foreground="#8A8A8A" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <ComboBox ItemsSource="{Binding Sync.Maps}"
                           SelectedItem="{Binding Sync.SelectedMap, Mode=TwoWay}"
-                          DisplayMemberPath="Name"
                           MinWidth="130"
                           Height="22"
                           FontSize="11"
-                          ToolTip="{l:Tr Tip_TimelineMap}" />
+                          ToolTip="{l:Tr Tip_TimelineMap}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Name}" />
+                                <!-- Mapa que segue o tempo da backing -->
+                                <TextBlock Text=" · BT" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"
+                                           Visibility="{Binding FollowsBacking, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
                 <Button x:Name="MapMenuButton"
                         Content="{l:Tr Timeline_MapMenu}"
                         Click="MapMenuButton_Click"
@@ -83,10 +93,19 @@
                             <MenuItem Header="{l:Tr Timeline_MapDuplicate}" Command="{Binding Sync.DuplicateMapCommand}" />
                             <MenuItem Header="{l:Tr Timeline_MapRename}" Command="{Binding Sync.RenameMapCommand}" />
                             <Separator />
+                            <MenuItem Header="{l:Tr Timeline_MapNewBacking}" Command="{Binding Sync.CreateBackingMapCommand}"
+                                      ToolTip="{l:Tr Tip_TimelineMapNewBacking}" />
+                            <Separator />
                             <MenuItem Header="{l:Tr Timeline_MapDelete}" Command="{Binding Sync.DeleteMapCommand}" />
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
+                <!-- Aviso: o mapa em uso segue o tempo da backing -->
+                <Border Margin="8,0,0,0" Padding="6,1" CornerRadius="3" VerticalAlignment="Center"
+                        Background="#2A2A2A" ToolTip="{l:Tr Tip_TimelineMapBacking}"
+                        Visibility="{Binding FollowsBacking, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{l:Tr Timeline_MapBackingBadge}" Foreground="{DynamicResource AccentBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                </Border>
             </StackPanel>
         </DockPanel>
 

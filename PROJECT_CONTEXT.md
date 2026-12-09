@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música) e 7C (vários mapas de presets) concluídas e validadas; próxima: 7D (mapa de presets da backing). Ver seção 12.  
+> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música), 7C (vários mapas de presets) e 7D (mapa de presets da backing) concluídas e validadas; próxima: 7E (alinhamento automático da backing). Ver seção 12.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -477,7 +477,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da sessão de 2026-12-08 (7A, 7B e 7C concluídas; cada etapa começa só com autorização do usuário)
+## 12. Escopo da sessão de 2026-12-08 (7A a 7D concluídas; cada etapa começa só com autorização do usuário)
 
 ### 12.0 Ordem das etapas e motivo
 Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
@@ -524,11 +524,19 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
   - **UI:** seletor "Mapa:" e botão "Mapas ▾" no cabeçalho da timeline; diálogo de escolha genérico `PromptForChoice` (caixa de seleção comum). Textos nos 5 idiomas; README (en/pt) explica a opção da setlist.
   - **Testes:** 474 no total (modelo, repositório, migração 5→6, troca de mapa com MIDI, escolha da setlist, menu da timeline).
 
-### 12.4 Etapa 7D — mapa de presets da backing (opção A, escolhida pelo usuário)
+### 12.4 Etapa 7D — mapa de presets da backing (opção A, escolhida pelo usuário) (concluída e validada)
 - **Motivo:** algumas backings ficam alinhadas no começo e desalinhadas no fim (outro andamento, trecho cortado ou repetido). Um offset único não resolve.
 - **Proposta:** um mapa pode seguir o tempo **da backing** em vez do original. Ao editar esse mapa, a timeline mostra a forma de onda e o tempo da backing; ao tocar na fonte Backing, o MIDI usa esse mapa no tempo da backing.
 - **Começo rápido:** criar o mapa da backing como cópia de um mapa do original, já deslocado pelo offset atual; o usuário só corrige os pontos que saíram do lugar.
 - **Consequência:** com um mapa da backing, trocar Original ↔ Backing no meio da música pode cair em pontos diferentes da música, porque os dois arquivos não andam juntos.
+- **Implementado:**
+  - **Core:** `PresetMap.FollowsBacking` (tempos no arquivo da backing) e `IsActiveForBacking` (mapa escolhido para a chave em Backing; um mapa da backing nunca é o `IsActive`). `CandidatesFor(maps, chave)`: em Original só os normais; em Backing todos. `ChooseForPlayback(maps, nome da setlist, chave)`: nome (em Backing, mapa da backing com o nome primeiro) → escolha da chave → ativo → primeiro. `PresetMapMath.ShiftToBackingTime` (tempo da backing = original + offset; o preset de 00:00 fica em 00:00; o que cairia antes do começo vira um só preset em 00:00, o último deles) e `ToMapTime` (nunca antes de 00:00).
+  - **Banco:** migração 7 — `PresetMaps.FollowsBacking`, `PresetMaps.IsActiveForBacking` + índice único parcial (um por música). Mapas existentes ficam normais. Cópia `library.antes-v7.db` guardada antes da primeira abertura.
+  - **Repositório:** `CreateBackingCopyAsync(track, nome, mapa de origem, offset)` (copiar um mapa da backing não desloca de novo; vira o escolhido para Backing); `SetActiveAsync(mapa, chave)` (mapa da backing na chave Original é recusado); duplicar um mapa da backing continua na backing; excluir: o último mapa normal não sai, os da backing saem livremente.
+  - **Sincronização:** `SyncMappingViewModel.CurrentSource` (chave do player), lista de mapas filtrada pela chave, recarga ao trocar a chave (não ao mexer só no volume), posição enviada ao `SyncEngine` no tempo do mapa (`MapPositionMs`), marcação rápida no tempo do mapa, comando "Criar mapa da backing a partir deste...". Com a chave em Original, criar o mapa da backing avisa onde ele aparece.
+  - **Timeline:** `FollowsBacking`, playhead e duração no tempo da backing, forma de onda do arquivo da backing (`IWaveformService.GetFileWaveformAsync`); sem forma de onda, a duração é a da original + offset. Selo "tempo da backing" e "· BT" na lista de mapas.
+  - **Limite que continua:** o relógio é a original; se a backing for mais longa, a reprodução para no fim da original.
+  - **Testes:** 479 no total (deslocamento com offset positivo/negativo, escolha por chave, repositório, migração 6→7, ponta a ponta com player, MIDI e timeline).
 - **Ideia guardada para o futuro (opção B, não implementar agora):** "pontos de encontro". O usuário marca alguns momentos iguais nas duas versões (ex.: começo de cada refrão) e o app corrige o alinhamento trecho a trecho, em vez de um offset único. Vantagens: todos os mapas (Base, Solo...) funcionariam na backing sem cópias, a troca Original ↔ Backing no meio da música cairia no lugar certo, e a 7E poderia sugerir os pontos sozinha. O usuário preferiu a opção A por resolver o problema direto, sem risco de criar outros.
 
 ### 12.5 Etapa 7E — alinhamento automático da backing (antiga 6D)

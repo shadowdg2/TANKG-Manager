@@ -320,6 +320,16 @@ internal static partial class Translations
         ["Dlg_SetlistPresetMapTitle"] = "Mapa de presets — {0}",
         ["Dlg_SetlistPresetMapPrompt"] = "Opcional: elige un mapa por nombre para esta setlist (ej.: \"Base\"). Las canciones sin un mapa con ese nombre usan el mapa elegido en ellas.",
         ["Status_SetlistPresetMap"] = "Setlist \"{0}\": usa el mapa \"{1}\" en las canciones que lo tengan.",
-        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": cada canción usa su propio mapa."
+        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": cada canción usa su propio mapa.",
+        ["Timeline_MapNewBacking"] = "Crear mapa de la backing a partir de este...",
+        ["Tip_TimelineMapNewBacking"] = "Copia este mapa al tiempo de la backing, ya desplazado por el offset actual. Úsalo cuando la backing se desalinea a lo largo de la canción.",
+        ["Timeline_MapBackingBadge"] = "tiempo de la backing",
+        ["Tip_TimelineMapBacking"] = "Este mapa sigue el tiempo de la backing: la línea de tiempo muestra su forma de onda y su tiempo, y el MIDI usa este mapa cuando el selector del reproductor está en Backing.",
+        ["Dlg_PresetMapBackingTitle"] = "Mapa de la backing",
+        ["Dlg_PresetMapBackingPrompt"] = "Crea una copia de \"{0}\" en el tiempo de la backing, ya desplazada por el offset actual ({1}). Luego solo corrige los puntos que se movieron. Nombre del nuevo mapa:",
+        ["Dlg_PresetMapBackingCreated"] = "El mapa \"{0}\" sigue el tiempo de la backing. Aparece en la línea de tiempo y suena cuando el selector del reproductor esté en Backing.",
+        ["PresetMap_BackingName"] = "{0} (backing)",
+        ["Err_PresetMapBackingOnOriginal"] = "Un mapa de la backing solo puede sonar con el selector en Backing.",
+        ["Err_PresetMapNoBacking"] = "Esta canción no tiene backing track."
     };
 }

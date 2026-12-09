@@ -157,6 +157,19 @@ public sealed class DatabaseInitializer
 
             ALTER TABLE Setlists
                 ADD COLUMN PresetMapName TEXT NULL CHECK (PresetMapName IS NULL OR length(PresetMapName) BETWEEN 1 AND 40);
+            """),
+
+        // v7: mapa de presets que segue o tempo da BACKING (opção A da 7D). FollowsBacking = tempos
+        // no arquivo da backing; IsActiveForBacking = mapa escolhido para tocar com a chave em
+        // Backing (um por música; sem escolha, vale o ativo). Mapas existentes não mudam.
+        (7, """
+            ALTER TABLE PresetMaps
+                ADD COLUMN FollowsBacking INTEGER NOT NULL DEFAULT 0 CHECK (FollowsBacking IN (0, 1));
+            ALTER TABLE PresetMaps
+                ADD COLUMN IsActiveForBacking INTEGER NOT NULL DEFAULT 0 CHECK (IsActiveForBacking IN (0, 1));
+
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_PresetMaps_ActiveForBacking
+                ON PresetMaps (TrackId) WHERE IsActiveForBacking = 1;
             """)
     ];
 

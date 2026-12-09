@@ -121,7 +121,7 @@ public sealed class SqlitePresetMapRepositoryTests
             }
 
             await db.InitializeAsync();
-            Assert.Equal(6, await db.Initializer.GetSchemaVersionAsync());
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, await db.Initializer.GetSchemaVersionAsync());
 
             var maps = new SqlitePresetMapRepository(db.ConnectionFactory);
             var events = new SqliteMappingRepository(db.ConnectionFactory);

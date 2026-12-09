@@ -1,3 +1,4 @@
+using TANKGManager.Core.Utils;
 using TANKGManager.Core.Exceptions;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -20,6 +21,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private PresetMap? _selectedMap;
     private bool _isSettingMaps;
+    private AudioSourceMode _loadedSource;
     private Track? _currentTrack;
     private SyncMode _currentMode;
     private SyncStateSnapshot? _stateSnapshot;
@@ -46,6 +48,22 @@ public sealed class SyncMappingViewModel : ViewModelBase
 
     /// <summary>Id do mapa em uso (novos marcadores entram nele).</summary>
     public Guid? CurrentMapId => _selectedMap?.Id;
+
+    /// <summary>Chave do player que decide quais mapas podem tocar (Backing só se a música tiver backing).</summary>
+    public AudioSourceMode CurrentSource =>
+        _playerViewModel.HasBacking && _playerViewModel.IsBackingSelected ? AudioSourceMode.Backing : AudioSourceMode.Original;
+
+    /// <summary>O mapa em uso segue o tempo da backing (a timeline e o MIDI usam o tempo dela).</summary>
+    public bool SelectedMapFollowsBacking => _selectedMap?.FollowsBacking == true;
+
+    /// <summary>Posição do áudio no tempo do mapa em uso (na backing = original + offset).</summary>
+    public long MapPositionMs => ToMapTime(_audioEngine.CurrentPositionMs);
+
+    /// <summary>Converte um instante da original para o tempo do mapa em uso.</summary>
+    public long ToMapTime(long originalMs) =>
+        PresetMapMath.ToMapTime(originalMs, SelectedMapFollowsBacking, _playerViewModel.BackingOffsetMs);
+
+    public AsyncRelayCommand CreateBackingMapCommand { get; }
 
     public bool HasMaps => _presetMapRepository is not null && CurrentTrack is not null;
 
@@ -77,7 +95,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
         {
             if (SetProperty(ref _currentMode, value))
             {
-                _syncEngine.SetMode(value, _audioEngine.CurrentPositionMs, _audioEngine.State == PlaybackState.Playing);
+                _syncEngine.SetMode(value, MapPositionMs, _audioEngine.State == PlaybackState.Playing);
                 UpdateSnapshot();
             }
         }
@@ -123,6 +141,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
         DuplicateMapCommand = new AsyncRelayCommand(() => CreateMapAsync(copyCurrent: true), () => HasMaps && _selectedMap is not null);
         RenameMapCommand = new AsyncRelayCommand(RenameMapAsync, () => HasMaps && _selectedMap is not null);
         DeleteMapCommand = new AsyncRelayCommand(DeleteMapAsync, () => HasMaps && Maps.Count > 1);
+        CreateBackingMapCommand = new AsyncRelayCommand(CreateBackingMapAsync, () => HasMaps && _playerViewModel.HasBacking && _selectedMap is not null);
 
         Timeline = new TimelineEditorViewModel(this, _mappingRepository, _interactionService, _playerViewModel, waveformService);
     }
@@ -135,7 +154,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
 
     public void UpdateSyncPosition()
     {
-        _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
+        _syncEngine.UpdatePosition(MapPositionMs);
         UpdateSnapshot();
     }
 
@@ -144,6 +163,18 @@ public sealed class SyncMappingViewModel : ViewModelBase
         if (e.PropertyName == nameof(PlayerViewModel.CurrentTrack))
         {
             CurrentTrack = _playerViewModel.CurrentTrack;
+        }
+        else if (e.PropertyName is nameof(PlayerViewModel.IsBackingSelected) or nameof(PlayerViewModel.HasBacking))
+        {
+            // Chave Original/Backing mudou (ou a backing foi vinculada/removida): outro mapa pode valer.
+            // (O player também avisa isso ao mudar só o volume da backing: aí nada muda.)
+            CreateBackingMapCommand.RaiseCanExecuteChanged();
+            if (CurrentTrack is not null && CurrentSource != _loadedSource)
+                _ = LoadTrackMappingsAsync(CurrentTrack.Id);
+        }
+        else if (e.PropertyName == nameof(PlayerViewModel.BackingOffsetMs))
+        {
+            OnPropertyChanged(nameof(MapPositionMs));
         }
         else if (e.PropertyName == nameof(PlayerViewModel.QueuePresetMapName) && CurrentTrack is not null)
         {
@@ -178,9 +209,11 @@ public sealed class SyncMappingViewModel : ViewModelBase
             PresetMap? map = null;
             if (_presetMapRepository is not null)
             {
-                maps = await _presetMapRepository.EnsureMapsAsync(trackId);
+                var source = CurrentSource;
+                _loadedSource = source;
+                maps = PresetMap.CandidatesFor(await _presetMapRepository.EnsureMapsAsync(trackId), source);
                 map = (mapId is { } id ? maps.FirstOrDefault(m => m.Id == id) : null)
-                      ?? PresetMap.ChooseForPlayback(maps, _playerViewModel.QueuePresetMapName);
+                      ?? PresetMap.ChooseForPlayback(maps, _playerViewModel.QueuePresetMapName, source);
             }
 
             IReadOnlyList<MappingEvent> mappings;
@@ -204,7 +237,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
 
             // Avaliar posição atual imediatamente após recarregar mapeamentos
             // para que o preset recém-adicionado seja enviado se estiver na posição atual
-            _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
+            _syncEngine.UpdatePosition(MapPositionMs);
 
             // O SyncEngine pode ter rebaixado Automatic → Rehearsal (ex.: preset de 00:00 removido/movido,
             // ou um mapa novo ainda vazio). Mantém o ComboBox de modo coerente com o estado real do motor.
@@ -233,6 +266,8 @@ public sealed class SyncMappingViewModel : ViewModelBase
             _selectedMap = selected is null ? null : Maps.FirstOrDefault(m => m.Id == selected.Id);
             OnPropertyChanged(nameof(SelectedMap));
             OnPropertyChanged(nameof(CurrentMapId));
+            OnPropertyChanged(nameof(SelectedMapFollowsBacking));
+            OnPropertyChanged(nameof(MapPositionMs));
         }
         finally
         {
@@ -247,6 +282,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
         DuplicateMapCommand.RaiseCanExecuteChanged();
         RenameMapCommand.RaiseCanExecuteChanged();
         DeleteMapCommand.RaiseCanExecuteChanged();
+        CreateBackingMapCommand.RaiseCanExecuteChanged();
     }
 
     #region Mapas de presets
@@ -259,8 +295,45 @@ public sealed class SyncMappingViewModel : ViewModelBase
             return;
         await RunMapActionAsync(async () =>
         {
-            await _presetMapRepository.SetActiveAsync(map.Id);
+            await _presetMapRepository.SetActiveAsync(map.Id, CurrentSource);
             await LoadTrackMappingsAsync(track.Id, map.Id);
+        });
+    }
+
+    /// <summary>
+    /// Cria um mapa que segue o tempo da backing a partir do mapa em uso, já deslocado pelo offset
+    /// atual: o usuário só corrige os pontos que saíram do lugar. Ele passa a tocar com a chave em Backing.
+    /// </summary>
+    public async Task CreateBackingMapAsync()
+    {
+        if (_presetMapRepository is null || CurrentTrack is not { } track || _selectedMap is not { } source)
+            return;
+        if (!_playerViewModel.HasBacking)
+        {
+            _interactionService.ShowError(Loc.T("Dlg_PresetMapErrorTitle"), Loc.T("Err_PresetMapNoBacking"));
+            return;
+        }
+
+        var offset = _playerViewModel.BackingOffsetMs;
+        var name = _interactionService.PromptForText(
+            Loc.T("Dlg_PresetMapBackingTitle"),
+            Loc.T("Dlg_PresetMapBackingPrompt", source.Name, PlayerViewModel.FormatOffset(offset)),
+            Loc.T("PresetMap_BackingName", source.Name));
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        await RunMapActionAsync(async () =>
+        {
+            var created = await _presetMapRepository.CreateBackingCopyAsync(track.Id, name, source.Id, offset);
+            if (CurrentSource == AudioSourceMode.Backing)
+            {
+                await LoadTrackMappingsAsync(track.Id, created.Id);
+            }
+            else
+            {
+                // Com a chave em Original ele não toca nem aparece: avisa onde encontrá-lo.
+                _interactionService.ShowInfo(Loc.T("Dlg_PresetMapBackingTitle"), Loc.T("Dlg_PresetMapBackingCreated", created.Name));
+            }
         });
     }
 
@@ -283,7 +356,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
         await RunMapActionAsync(async () =>
         {
             var created = await _presetMapRepository.CreateAsync(track.Id, name, source?.Id);
-            await _presetMapRepository.SetActiveAsync(created.Id);
+            await _presetMapRepository.SetActiveAsync(created.Id, created.FollowsBacking ? AudioSourceMode.Backing : CurrentSource);
             await LoadTrackMappingsAsync(track.Id, created.Id);
         });
     }
@@ -338,10 +411,10 @@ public sealed class SyncMappingViewModel : ViewModelBase
         OnPropertyChanged(nameof(StateSnapshot));
     }
 
-    private async Task CaptureQuickTimestampAsync()
+    public async Task CaptureQuickTimestampAsync()
     {
         if (CurrentTrack == null) return;
-        var pos = _audioEngine.CurrentPositionMs;
+        var pos = MapPositionMs;
         // Evitar duplicata
         if (Events.Any(e => Math.Abs(e.TimestampMs - pos) < 50)) return;
 

@@ -320,6 +320,16 @@ internal static partial class Translations
         ["Dlg_SetlistPresetMapTitle"] = "Preset map — {0}",
         ["Dlg_SetlistPresetMapPrompt"] = "Optional: pick a map by name for this setlist (e.g. \"Rhythm\"). Songs without a map with that name use their own chosen map.",
         ["Status_SetlistPresetMap"] = "Setlist \"{0}\": uses the map \"{1}\" in songs that have it.",
-        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": each song uses its own map."
+        ["Status_SetlistPresetMapEachSong"] = "Setlist \"{0}\": each song uses its own map.",
+        ["Timeline_MapNewBacking"] = "Create backing map from this one...",
+        ["Tip_TimelineMapNewBacking"] = "Copies this map to the backing's time, already shifted by the current offset. Use it when the backing drifts out of sync during the song.",
+        ["Timeline_MapBackingBadge"] = "backing time",
+        ["Tip_TimelineMapBacking"] = "This map follows the backing's time: the timeline shows its waveform and time, and MIDI uses this map when the player switch is on Backing.",
+        ["Dlg_PresetMapBackingTitle"] = "Backing map",
+        ["Dlg_PresetMapBackingPrompt"] = "Creates a copy of \"{0}\" in the backing's time, already shifted by the current offset ({1}). Then just fix the points that moved. Name of the new map:",
+        ["Dlg_PresetMapBackingCreated"] = "The map \"{0}\" follows the backing's time. It shows on the timeline and plays when the player switch is on Backing.",
+        ["PresetMap_BackingName"] = "{0} (backing)",
+        ["Err_PresetMapBackingOnOriginal"] = "A backing map can only play with the switch on Backing.",
+        ["Err_PresetMapNoBacking"] = "This song has no backing track."
     };
 }

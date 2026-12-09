@@ -320,6 +320,16 @@ internal static partial class Translations
         ["Dlg_SetlistPresetMapTitle"] = "Preset-Map — {0}",
         ["Dlg_SetlistPresetMapPrompt"] = "Optional: Wähle für diese Setlist eine Map nach Namen (z. B. „Rhythmus“). Titel ohne Map mit diesem Namen verwenden ihre eigene Map.",
         ["Status_SetlistPresetMap"] = "Setlist „{0}“: verwendet die Map „{1}“ in Titeln, die sie haben.",
-        ["Status_SetlistPresetMapEachSong"] = "Setlist „{0}“: Jeder Titel verwendet seine eigene Map."
+        ["Status_SetlistPresetMapEachSong"] = "Setlist „{0}“: Jeder Titel verwendet seine eigene Map.",
+        ["Timeline_MapNewBacking"] = "Backing-Map aus dieser erstellen...",
+        ["Tip_TimelineMapNewBacking"] = "Kopiert diese Map in die Zeit des Backings, bereits um den aktuellen Offset verschoben. Nützlich, wenn das Backing im Lauf des Titels auseinanderläuft.",
+        ["Timeline_MapBackingBadge"] = "Backing-Zeit",
+        ["Tip_TimelineMapBacking"] = "Diese Map folgt der Zeit des Backings: Die Timeline zeigt dessen Wellenform und Zeit, und MIDI nutzt diese Map, wenn der Player-Schalter auf Backing steht.",
+        ["Dlg_PresetMapBackingTitle"] = "Backing-Map",
+        ["Dlg_PresetMapBackingPrompt"] = "Erstellt eine Kopie von „{0}“ in der Zeit des Backings, bereits um den aktuellen Offset ({1}) verschoben. Danach nur die verrutschten Punkte korrigieren. Name der neuen Map:",
+        ["Dlg_PresetMapBackingCreated"] = "Die Map „{0}“ folgt der Zeit des Backings. Sie erscheint in der Timeline und spielt, wenn der Player-Schalter auf Backing steht.",
+        ["PresetMap_BackingName"] = "{0} (Backing)",
+        ["Err_PresetMapBackingOnOriginal"] = "Eine Backing-Map kann nur mit dem Schalter auf Backing spielen.",
+        ["Err_PresetMapNoBacking"] = "Dieser Titel hat keinen Backing-Track."
     };
 }

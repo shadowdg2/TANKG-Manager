@@ -4,6 +4,11 @@ namespace TANKGManager.Core.Models;
 /// Um mapa (linha do tempo) de presets de uma música, por exemplo "Base" ou "Solo".
 /// Cada música tem um ou mais mapas; o marcado como ativo é o que a sincronização envia
 /// para a pedaleira (a setlist pode pedir outro pelo nome).
+///
+/// Um mapa pode seguir o tempo da BACKING (<see cref="FollowsBacking"/>): seus tempos são os do
+/// arquivo da backing, e ele só toca com a chave do player em Backing. Para isso cada música
+/// guarda duas escolhas: <see cref="IsActive"/> (chave em Original; sempre um mapa normal) e
+/// <see cref="IsActiveForBacking"/> (chave em Backing; qualquer mapa — sem escolha, vale o ativo).
 /// </summary>
 public sealed class PresetMap
 {
@@ -16,7 +21,13 @@ public sealed class PresetMap
     public int SortOrder { get; }
     public bool IsActive { get; }
 
-    public PresetMap(Guid id, Guid trackId, string name, int sortOrder, bool isActive)
+    /// <summary>Tempos no tempo do arquivo da backing (e não da original).</summary>
+    public bool FollowsBacking { get; }
+
+    /// <summary>Mapa escolhido para tocar quando a chave está em Backing.</summary>
+    public bool IsActiveForBacking { get; }
+
+    public PresetMap(Guid id, Guid trackId, string name, int sortOrder, bool isActive, bool followsBacking = false, bool isActiveForBacking = false)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id do mapa não pode ser vazio.", nameof(id));
@@ -27,7 +38,9 @@ public sealed class PresetMap
         TrackId = trackId;
         Name = NormalizeName(name) ?? throw new ArgumentException("O nome do mapa é obrigatório.", nameof(name));
         SortOrder = sortOrder;
-        IsActive = isActive;
+        IsActive = isActive && !followsBacking;
+        FollowsBacking = followsBacking;
+        IsActiveForBacking = isActiveForBacking;
     }
 
     /// <summary>
@@ -56,11 +69,38 @@ public sealed class PresetMap
     /// Mapa que deve tocar: o de nome <paramref name="preferredName"/> (escolha da setlist), se a
     /// música tiver um; senão o ativo da música; senão o primeiro.
     /// </summary>
-    public static PresetMap? ChooseForPlayback(IReadOnlyList<PresetMap> maps, string? preferredName)
+    public static PresetMap? ChooseForPlayback(IReadOnlyList<PresetMap> maps, string? preferredName) =>
+        ChooseForPlayback(maps, preferredName, AudioSourceMode.Original);
+
+    /// <summary>
+    /// Mapas que podem tocar com a chave em <paramref name="source"/>: em Original só os normais;
+    /// em Backing todos (os normais seguem a backing pelo offset, como antes).
+    /// </summary>
+    public static IReadOnlyList<PresetMap> CandidatesFor(IReadOnlyList<PresetMap> maps, AudioSourceMode source)
     {
         ArgumentNullException.ThrowIfNull(maps);
-        if (preferredName is not null && maps.FirstOrDefault(m => IsSameName(m.Name, preferredName)) is { } byName)
-            return byName;
-        return maps.FirstOrDefault(m => m.IsActive) ?? maps.FirstOrDefault();
+        return source == AudioSourceMode.Backing ? maps : maps.Where(m => !m.FollowsBacking).ToList();
+    }
+
+    /// <summary>
+    /// Mapa que deve tocar com a chave em <paramref name="source"/>: o de nome pedido pela setlist
+    /// (em Backing, um mapa da backing com esse nome vem antes); senão a escolha da música para essa
+    /// chave; senão o ativo; senão o primeiro.
+    /// </summary>
+    public static PresetMap? ChooseForPlayback(IReadOnlyList<PresetMap> maps, string? preferredName, AudioSourceMode source)
+    {
+        var candidates = CandidatesFor(maps, source);
+        if (preferredName is not null)
+        {
+            var named = candidates.Where(m => IsSameName(m.Name, preferredName))
+                .OrderByDescending(m => m.FollowsBacking && source == AudioSourceMode.Backing)
+                .FirstOrDefault();
+            if (named is not null)
+                return named;
+        }
+
+        if (source == AudioSourceMode.Backing && candidates.FirstOrDefault(m => m.IsActiveForBacking) is { } forBacking)
+            return forBacking;
+        return candidates.FirstOrDefault(m => m.IsActive) ?? candidates.FirstOrDefault();
     }
 }

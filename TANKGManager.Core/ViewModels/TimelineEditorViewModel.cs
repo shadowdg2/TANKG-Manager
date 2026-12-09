@@ -40,6 +40,8 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     private CancellationTokenSource? _waveformCts;
     private float[]? _waveformPeaks;
     private bool _isWaveformLoading;
+    private string? _waveformKey;
+    private long _waveformDurationMs;
 
     private Guid? _selectedEventId;
     private Guid? _activeEventId;
@@ -138,14 +140,28 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     /// Carrega a forma de onda da faixa em segundo plano. Uma troca de faixa cancela a carga anterior,
     /// para que o waveform de uma música nunca apareça sobre a timeline de outra.
     /// </summary>
-    public async Task LoadWaveformAsync(Track? track)
+    public Task LoadWaveformAsync(Track? track) =>
+        LoadWaveformCoreAsync(
+            track is null ? null : $"track:{track.Id}",
+            track is null || _waveformService is null ? null : ct => _waveformService.GetWaveformAsync(track, ct));
+
+    /// <summary>Forma de onda do arquivo da backing (mapa que segue o tempo da backing).</summary>
+    public Task LoadBackingWaveformAsync(string filePath) =>
+        LoadWaveformCoreAsync(
+            $"backing:{filePath}",
+            _waveformService is null ? null : ct => _waveformService.GetFileWaveformAsync(filePath, ct));
+
+    private async Task LoadWaveformCoreAsync(string? key, Func<CancellationToken, Task<WaveformData?>>? load)
     {
         _waveformCts?.Cancel();
         _waveformCts?.Dispose();
         _waveformCts = null;
         WaveformPeaks = null;
+        _waveformKey = key;
+        _waveformDurationMs = 0;
+        OnPropertyChanged(nameof(TotalDurationMs));
 
-        if (track is null || _waveformService is null)
+        if (load is null)
         {
             IsWaveformLoading = false;
             return;
@@ -156,9 +172,13 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         IsWaveformLoading = true;
         try
         {
-            var data = await _waveformService.GetWaveformAsync(track, cts.Token);
+            var data = await load(cts.Token);
             if (!cts.IsCancellationRequested)
+            {
                 WaveformPeaks = data?.Peaks;
+                _waveformDurationMs = data?.DurationMs ?? 0;
+                OnPropertyChanged(nameof(TotalDurationMs));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -183,8 +203,14 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var n => Loc.T("Timeline_MarkersMany", n)
     };
 
-    /// <summary>Posição atual do Master Clock (para desenhar o playhead).</summary>
-    public long PositionMs => _playerViewModel.CurrentPositionMs;
+    /// <summary>
+    /// Posição do playhead no tempo do mapa em uso: o Master Clock (original), ou, num mapa que
+    /// segue a backing, o tempo da backing (original + offset).
+    /// </summary>
+    public long PositionMs => _owner.ToMapTime(_playerViewModel.CurrentPositionMs);
+
+    /// <summary>O mapa em uso segue o tempo da backing: régua, forma de onda e marcadores são os da backing.</summary>
+    public bool FollowsBacking => _owner.SelectedMapFollowsBacking;
 
     /// <summary>Player atual: a faixa "Backing" da timeline usa o offset e a chave dele.</summary>
     public PlayerViewModel Player => _playerViewModel;
@@ -193,7 +219,13 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     /// Duração total usada pela régua. Usa a duração do motor de áudio;
     /// se ainda não houver áudio carregado, cai para a duração gravada na biblioteca.
     /// </summary>
-    public long TotalDurationMs =>
+    public long TotalDurationMs => FollowsBacking
+        ? (_waveformDurationMs > 0 && _waveformKey?.StartsWith("backing:", StringComparison.Ordinal) == true
+            ? _waveformDurationMs
+            : Math.Max(0, OriginalDurationMs + _playerViewModel.BackingOffsetMs))
+        : OriginalDurationMs;
+
+    private long OriginalDurationMs =>
         _playerViewModel.TotalDurationMs > 0
             ? _playerViewModel.TotalDurationMs
             : _owner.CurrentTrack?.DurationMs ?? 0;
@@ -608,8 +640,25 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         LoadEditFieldsFromSelection();
         RaiseSelectionChanged();
         RefreshActiveMarker();
+        EnsureWaveformForMap();
+        OnPropertyChanged(nameof(FollowsBacking));
+        OnPropertyChanged(nameof(PositionMs));
         OnPropertyChanged(nameof(TotalDurationMs));
         OnPropertyChanged(nameof(MarkersSummary));
+    }
+
+    /// <summary>Mostra a forma de onda certa para o mapa em uso: a da backing ou a da música.</summary>
+    private void EnsureWaveformForMap()
+    {
+        if (FollowsBacking && _playerViewModel.CurrentBacking is { } backing)
+        {
+            if (_waveformKey != $"backing:{backing.FilePath}")
+                _ = LoadBackingWaveformAsync(backing.FilePath);
+        }
+        else if (_owner.CurrentTrack is { } track && _waveformKey != $"track:{track.Id}")
+        {
+            _ = LoadWaveformAsync(track);
+        }
     }
 
     private void RefreshActiveMarker()
@@ -648,6 +697,11 @@ public sealed class TimelineEditorViewModel : ViewModelBase
                 OnPropertyChanged(nameof(PositionMs));
                 break;
             case nameof(PlayerViewModel.TotalDurationMs):
+                OnPropertyChanged(nameof(TotalDurationMs));
+                break;
+            case nameof(PlayerViewModel.BackingOffsetMs):
+                // Num mapa da backing o offset só move o playhead (os marcadores seguem a backing).
+                OnPropertyChanged(nameof(PositionMs));
                 OnPropertyChanged(nameof(TotalDurationMs));
                 break;
         }

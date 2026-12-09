@@ -78,6 +78,8 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 **Optional: a preset map per setlist.** Most people never need this. If you want, right-click a setlist → **Preset map...** and pick a map name (e.g. "Rhythm"). While playing that setlist, songs that have a map with that name use it; the others use their own chosen map. Choose "The map chosen in each song" to turn it off.
 
+**Backing map (when the backing drifts).** Some backings line up at the start but not at the end (different tempo, a cut or repeated part), so a single offset can't fix them. On the timeline, **Maps ▾ → Create backing map from this one...** copies the current map into the backing's own time, already shifted by the current offset; then just fix the points that moved. While you edit it, the timeline shows the backing's waveform and time (badge "backing time"). Each position of the player's **Original | Backing** switch remembers its own map: with the switch on Backing the backing map plays (it shows with "· BT"); on Original it is hidden and the normal maps play.
+
 ### 7. Backing tracks (play without the guitar)
 - Link a version of the song **without guitar** (for example, one downloaded from YouTube) with **right-click → Backing track...**. Accepted formats: MP3, M4A, WAV and FLAC. WEBM/OPUS files must be converted to MP3 first.
 - Songs with a backing track show a **BT** badge. In the player, the **Original | Backing** switch changes the audio instantly, and your choice is saved for that song.

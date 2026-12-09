@@ -3,6 +3,7 @@ using TANKGManager.Core.Exceptions;
 using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
+using TANKGManager.Core.Utils;
 
 namespace TANKGManager.Infrastructure.Persistence;
 
@@ -48,16 +49,12 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
             // Garante o mapa padrão antes: uma música sem mapa nunca fica só com o novo inativo.
             await EnsureActiveMapIdAsync(connection, transaction, trackId).ConfigureAwait(false);
 
-            int nextOrder;
-            await using (var orderCmd = connection.CreateCommand())
-            {
-                orderCmd.Transaction = transaction;
-                orderCmd.CommandText = "SELECT COALESCE(MAX(SortOrder), -1) + 1 FROM PresetMaps WHERE TrackId = $trackId;";
-                orderCmd.Parameters.AddWithValue("$trackId", trackId.ToString());
-                nextOrder = Convert.ToInt32(await orderCmd.ExecuteScalarAsync().ConfigureAwait(false));
-            }
+            var nextOrder = await NextSortOrderAsync(connection, transaction, trackId).ConfigureAwait(false);
+            var source = copyFromMapId is { } fromId
+                ? await ReadMapAsync(connection, transaction, fromId).ConfigureAwait(false)
+                : null;
 
-            var map = new PresetMap(Guid.NewGuid(), trackId, cleaned, nextOrder, isActive: false);
+            var map = new PresetMap(Guid.NewGuid(), trackId, cleaned, nextOrder, isActive: false, followsBacking: source?.FollowsBacking == true);
             await InsertMapAsync(connection, transaction, map).ConfigureAwait(false);
 
             if (copyFromMapId is { } sourceId)
@@ -79,6 +76,81 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
 
             await transaction.CommitAsync().ConfigureAwait(false);
             return map;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintErrorCode)
+        {
+            await transaction.RollbackAsync().ConfigureAwait(false);
+            throw new DuplicateEntityException(Loc.T("Err_PresetMapDuplicate", cleaned), ex);
+        }
+        catch
+        {
+            await transaction.RollbackAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    public async Task<PresetMap> CreateBackingCopyAsync(Guid trackId, string name, Guid sourceMapId, long backingOffsetMs)
+    {
+        var cleaned = RequireName(name);
+
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync().ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync().ConfigureAwait(false);
+        try
+        {
+            await EnsureActiveMapIdAsync(connection, transaction, trackId).ConfigureAwait(false);
+            var source = await ReadMapAsync(connection, transaction, sourceMapId).ConfigureAwait(false);
+            if (source is null || source.TrackId != trackId)
+                throw new EntityNotFoundException($"Mapa '{sourceMapId}' não encontrado.");
+
+            // Copiar um mapa que já segue a backing não desloca de novo.
+            var offset = source.FollowsBacking ? 0 : backingOffsetMs;
+            var nextOrder = await NextSortOrderAsync(connection, transaction, trackId).ConfigureAwait(false);
+            var map = new PresetMap(Guid.NewGuid(), trackId, cleaned, nextOrder, isActive: false, followsBacking: true);
+            await InsertMapAsync(connection, transaction, map).ConfigureAwait(false);
+
+            var sourceEvents = new List<MappingEvent>();
+            await using (var readCmd = connection.CreateCommand())
+            {
+                readCmd.Transaction = transaction;
+                readCmd.CommandText = """
+                    SELECT Id, TrackId, TimestampMs, ActionType, Bank, Position
+                    FROM MappingEvents WHERE MapId = $source ORDER BY TimestampMs;
+                    """;
+                readCmd.Parameters.AddWithValue("$source", sourceMapId.ToString());
+                await using var reader = await readCmd.ExecuteReaderAsync().ConfigureAwait(false);
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                {
+                    sourceEvents.Add(new MappingEvent(
+                        Guid.Parse(reader.GetString(0)),
+                        Guid.Parse(reader.GetString(1)),
+                        reader.GetInt64(2),
+                        (MidiActionType)reader.GetInt32(3),
+                        reader.IsDBNull(4) ? null : reader.GetInt32(4),
+                        reader.IsDBNull(5) ? null : reader.GetInt32(5)));
+                }
+            }
+
+            foreach (var ev in PresetMapMath.ShiftToBackingTime(sourceEvents, offset, map.Id))
+            {
+                await using var insert = connection.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = """
+                    INSERT INTO MappingEvents (Id, TrackId, TimestampMs, ActionType, Bank, Position, MapId)
+                    VALUES ($id, $trackId, $ms, $action, $bank, $position, $mapId);
+                    """;
+                insert.Parameters.AddWithValue("$id", ev.Id.ToString());
+                insert.Parameters.AddWithValue("$trackId", ev.TrackId.ToString());
+                insert.Parameters.AddWithValue("$ms", ev.TimestampMs);
+                insert.Parameters.AddWithValue("$action", (int)ev.ActionType);
+                insert.Parameters.AddWithValue("$bank", (object?)ev.Bank ?? DBNull.Value);
+                insert.Parameters.AddWithValue("$position", (object?)ev.Position ?? DBNull.Value);
+                insert.Parameters.AddWithValue("$mapId", map.Id.ToString());
+                await insert.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+
+            await SetActiveForBackingInternalAsync(connection, transaction, trackId, map.Id).ConfigureAwait(false);
+            await transaction.CommitAsync().ConfigureAwait(false);
+            return new PresetMap(map.Id, trackId, map.Name, map.SortOrder, isActive: false, followsBacking: true, isActiveForBacking: true);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteConstraintErrorCode)
         {
@@ -122,7 +194,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
                 ?? throw new EntityNotFoundException($"Mapa '{mapId}' não encontrado.");
 
             var siblings = await ReadMapsAsync(connection, transaction, map.TrackId).ConfigureAwait(false);
-            if (siblings.Count <= 1)
+            if (!map.FollowsBacking && siblings.Count(m => !m.FollowsBacking) <= 1)
                 throw new InvalidOperationException(Loc.T("Err_PresetMapLast"));
 
             // Os eventos saem junto (ON DELETE CASCADE); apaga explicitamente por segurança.
@@ -139,7 +211,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
 
             if (map.IsActive)
             {
-                var next = siblings.First(m => m.Id != mapId);
+                var next = siblings.First(m => m.Id != mapId && !m.FollowsBacking);
                 await SetActiveInternalAsync(connection, transaction, next.TrackId, next.Id).ConfigureAwait(false);
             }
 
@@ -152,7 +224,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         }
     }
 
-    public async Task SetActiveAsync(Guid mapId)
+    public async Task SetActiveAsync(Guid mapId, AudioSourceMode source = AudioSourceMode.Original)
     {
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync().ConfigureAwait(false);
         await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync().ConfigureAwait(false);
@@ -160,7 +232,12 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         {
             var map = await ReadMapAsync(connection, transaction, mapId).ConfigureAwait(false)
                 ?? throw new EntityNotFoundException($"Mapa '{mapId}' não encontrado.");
-            await SetActiveInternalAsync(connection, transaction, map.TrackId, mapId).ConfigureAwait(false);
+            if (source == AudioSourceMode.Backing)
+                await SetActiveForBackingInternalAsync(connection, transaction, map.TrackId, mapId).ConfigureAwait(false);
+            else if (map.FollowsBacking)
+                throw new InvalidOperationException(Loc.T("Err_PresetMapBackingOnOriginal"));
+            else
+                await SetActiveInternalAsync(connection, transaction, map.TrackId, mapId).ConfigureAwait(false);
             await transaction.CommitAsync().ConfigureAwait(false);
         }
         catch
@@ -191,7 +268,9 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
     /// </summary>
     internal static async Task<Guid> EnsureActiveMapIdAsync(SqliteConnection connection, SqliteTransaction transaction, Guid trackId)
     {
-        var maps = await ReadMapsAsync(connection, transaction, trackId).ConfigureAwait(false);
+        var maps = (await ReadMapsAsync(connection, transaction, trackId).ConfigureAwait(false))
+            .Where(m => !m.FollowsBacking)
+            .ToList();
         if (maps.FirstOrDefault(m => m.IsActive) is { } active)
             return active.Id;
 
@@ -201,7 +280,8 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
             return maps[0].Id;
         }
 
-        var created = new PresetMap(Guid.NewGuid(), trackId, DatabaseInitializer.DefaultMapName, 0, isActive: true);
+        var order = await NextSortOrderAsync(connection, transaction, trackId).ConfigureAwait(false);
+        var created = new PresetMap(Guid.NewGuid(), trackId, DatabaseInitializer.DefaultMapName, order, isActive: true);
         await InsertMapAsync(connection, transaction, created).ConfigureAwait(false);
 
         // Eventos antigos sem mapa (não deveria haver depois da migração) passam para o padrão.
@@ -227,6 +307,28 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         }
     }
 
+    private static async Task<int> NextSortOrderAsync(SqliteConnection connection, SqliteTransaction transaction, Guid trackId)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT COALESCE(MAX(SortOrder), -1) + 1 FROM PresetMaps WHERE TrackId = $trackId;";
+        cmd.Parameters.AddWithValue("$trackId", trackId.ToString());
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync().ConfigureAwait(false));
+    }
+
+    private static async Task SetActiveForBackingInternalAsync(SqliteConnection connection, SqliteTransaction transaction, Guid trackId, Guid mapId)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            UPDATE PresetMaps SET IsActiveForBacking = 0 WHERE TrackId = $trackId AND IsActiveForBacking = 1;
+            UPDATE PresetMaps SET IsActiveForBacking = 1 WHERE Id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$trackId", trackId.ToString());
+        cmd.Parameters.AddWithValue("$id", mapId.ToString());
+        await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
     private static async Task SetActiveInternalAsync(SqliteConnection connection, SqliteTransaction transaction, Guid trackId, Guid mapId)
     {
         await using var cmd = connection.CreateCommand();
@@ -246,14 +348,15 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         await using var cmd = connection.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = """
-            INSERT INTO PresetMaps (Id, TrackId, Name, SortOrder, IsActive)
-            VALUES ($id, $trackId, $name, $order, $active);
+            INSERT INTO PresetMaps (Id, TrackId, Name, SortOrder, IsActive, FollowsBacking, IsActiveForBacking)
+            VALUES ($id, $trackId, $name, $order, $active, $followsBacking, 0);
             """;
         cmd.Parameters.AddWithValue("$id", map.Id.ToString());
         cmd.Parameters.AddWithValue("$trackId", map.TrackId.ToString());
         cmd.Parameters.AddWithValue("$name", map.Name);
         cmd.Parameters.AddWithValue("$order", map.SortOrder);
         cmd.Parameters.AddWithValue("$active", map.IsActive ? 1 : 0);
+        cmd.Parameters.AddWithValue("$followsBacking", map.FollowsBacking ? 1 : 0);
         await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
@@ -261,7 +364,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
     {
         await using var cmd = connection.CreateCommand();
         cmd.Transaction = transaction;
-        cmd.CommandText = "SELECT Id, TrackId, Name, SortOrder, IsActive FROM PresetMaps WHERE Id = $id;";
+        cmd.CommandText = "SELECT Id, TrackId, Name, SortOrder, IsActive, FollowsBacking, IsActiveForBacking FROM PresetMaps WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", mapId.ToString());
         await using var reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
         return await reader.ReadAsync().ConfigureAwait(false) ? MapRow(reader) : null;
@@ -272,7 +375,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         await using var cmd = connection.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = """
-            SELECT Id, TrackId, Name, SortOrder, IsActive FROM PresetMaps
+            SELECT Id, TrackId, Name, SortOrder, IsActive, FollowsBacking, IsActiveForBacking FROM PresetMaps
             WHERE TrackId = $trackId
             ORDER BY SortOrder, Name COLLATE NOCASE;
             """;
@@ -289,5 +392,7 @@ public sealed class SqlitePresetMapRepository : IPresetMapRepository
         Guid.Parse(reader.GetString(1)),
         reader.GetString(2),
         reader.GetInt32(3),
-        reader.GetInt32(4) == 1);
+        reader.GetInt32(4) == 1,
+        reader.GetInt32(5) == 1,
+        reader.GetInt32(6) == 1);
 }
