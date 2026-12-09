@@ -330,6 +330,23 @@ internal static partial class Translations
         ["Dlg_PresetMapBackingCreated"] = "Die Map „{0}“ folgt der Zeit des Backings. Sie erscheint in der Timeline und spielt, wenn der Player-Schalter auf Backing steht.",
         ["PresetMap_BackingName"] = "{0} (Backing)",
         ["Err_PresetMapBackingOnOriginal"] = "Eine Backing-Map kann nur mit dem Schalter auf Backing spielen.",
-        ["Err_PresetMapNoBacking"] = "Dieser Titel hat keinen Backing-Track."
+        ["Err_PresetMapNoBacking"] = "Dieser Titel hat keinen Backing-Track.",
+        ["Btn_AutoAlign"] = "Automatisch ausrichten",
+        ["Tip_AutoAlign"] = "Vergleicht das Original mit dem Backing (Schlagzeug und Bass) und stellt den Offset selbst ein. Die manuellen Tasten funktionieren weiterhin.\nHat das heruntergeladene Backing kleine Tempoabweichungen gegenüber dem Original, passt kein Offset für den ganzen Titel: Das Problem ist die Datei, nicht die Einstellung.",
+        ["Btn_UndoAlign"] = "Rückgängig",
+        ["Tip_UndoAlign"] = "Zum Offset vor der automatischen Ausrichtung zurückkehren",
+        ["Align_Analyzing"] = "Analyse... {0} %",
+        ["Align_Applied"] = "Offset {0} übernommen (Sicherheit {1} %). Wenn andere Stellen noch versetzt sind, liegt der Unterschied in der Backing-Datei.",
+        ["Align_NotApplied"] = "Vorgeschlagener Offset {0} nicht übernommen (Sicherheit {1} %).",
+        ["Align_Undone"] = "Offset wieder auf {0}.",
+        ["Align_Canceled"] = "Ausrichtung abgebrochen.",
+        ["Align_Failed"] = "Die Dateien konnten nicht analysiert werden.",
+        ["Align_Offline"] = "Datei offline: Analyse nicht möglich.",
+        ["Align_ErrorTitle"] = "Automatische Ausrichtung",
+        ["Err_AlignRead"] = "„{0}“ konnte nicht gelesen werden.",
+        ["Dlg_AlignLowTitle"] = "Geringe Sicherheit",
+        ["Dlg_AlignLowText"] = "Die Ausrichtung schlägt den Offset {0} vor, aber die Sicherheit ist gering ({1} %). Das Backing stammt vielleicht von einer anderen Version des Titels oder hat wenig mit dem Original gemeinsam.\n\nHat das Backing kleine Tempoabweichungen gegenüber dem Original, passt kein Offset für den ganzen Titel: Das liegt an der Datei und lässt sich durch Ausrichten nicht beheben.\n\nTrotzdem übernehmen? (Rückgängig möglich.)",
+        ["Dlg_AlignDriftTitle"] = "Das Backing läuft im Titel auseinander",
+        ["Dlg_AlignDriftText"] = "Der Offset ändert sich um {0} zwischen Anfang und Ende:\n{1}\n\nDer Offset für den ganzen Titel wurde übernommen. Um die Abschnitte zu korrigieren, erstelle eine Backing-Map: in der Timeline Maps ▾ → „Backing-Map aus dieser erstellen...“ und korrigiere die verrutschten Punkte.\n\nWechselt das Backing ständig das Tempo, hilft auch die Map nicht ganz: Am besten nimmst du ein Backing, das aus dem Original selbst erzeugt wurde (siehe Anleitung)."
     };
 }

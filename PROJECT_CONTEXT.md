@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música), 7C (vários mapas de presets) e 7D (mapa de presets da backing) concluídas e validadas; próxima: 7E (alinhamento automático da backing). Ver seção 12.  
+> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música), 7C (vários mapas de presets) 7D (mapa de presets da backing) e 7E (alinhamento automático da backing) concluídas e validadas. Ver seção 12.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -477,7 +477,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da sessão de 2026-12-08 (7A a 7D concluídas; cada etapa começa só com autorização do usuário)
+## 12. Escopo da sessão de 2026-12-08 (7A a 7E concluídas; cada etapa começa só com autorização do usuário)
 
 ### 12.0 Ordem das etapas e motivo
 Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
@@ -539,9 +539,16 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
   - **Testes:** 479 no total (deslocamento com offset positivo/negativo, escolha por chave, repositório, migração 6→7, ponta a ponta com player, MIDI e timeline).
 - **Ideia guardada para o futuro (opção B, não implementar agora):** "pontos de encontro". O usuário marca alguns momentos iguais nas duas versões (ex.: começo de cada refrão) e o app corrige o alinhamento trecho a trecho, em vez de um offset único. Vantagens: todos os mapas (Base, Solo...) funcionariam na backing sem cópias, a troca Original ↔ Backing no meio da música cairia no lugar certo, e a 7E poderia sugerir os pontos sozinha. O usuário preferiu a opção A por resolver o problema direto, sem risco de criar outros.
 
-### 12.5 Etapa 7E — alinhamento automático da backing (antiga 6D)
+### 12.5 Etapa 7E — alinhamento automático da backing (antiga 6D) (concluída e validada)
 - Botão "Alinhar automaticamente" na faixa Backing da timeline. Os botões de ajuste manual continuam.
 - **Técnica (sem NuGet novo):** os dois arquivos em mono numa taxa baixa, "envelope de ataques" de cada um (bateria e baixo, que existem nos dois), correlação cruzada via FFT do NAudio numa janela de busca (ex.: ±30 s) e refinamento perto do pico.
 - **Deriva:** medir também em trechos do meio e do fim; se o offset muda ao longo da música, avisar e sugerir o mapa da backing (7D).
 - Processamento em segundo plano com progresso e cancelar; mostra a confiança e não aplica sozinho se ela for baixa; desfazer volta ao offset anterior.
 - Testes com sinais sintéticos de offset conhecido (positivo, negativo, taxas diferentes, deriva) e um par real para conferência manual.
+- **Implementado:**
+  - **Core:** `BackingAlignmentResult` (offset, confiança 0..1, trechos `AlignmentSegment`; `IsReliable` ≥ 0,5; `DriftMs` só entre trechos confiáveis; `HasDrift` > 40 ms) e `IBackingAlignmentService.AnalyzeAsync(original, backing, progresso, cancelamento)`.
+  - **Infrastructure:** `BackingAlignmentService` — lê cada arquivo com `AudioFileReader` em mono e guarda a energia média por 1 ms (qualquer taxa de amostragem, sem reamostrar); envelope de ataques = subida do log da energia, normalizado; correlação cruzada com `NAudio.Dsp.FastFourierTransform` em quadros de 10 ms numa janela de ±30 s (a FFT direta do NAudio divide por n: o resultado é multiplicado por n); refinamento em 1 ms (±30 ms) com interpolação parabólica. Confiança = destaque do pico (z-score) combinado com a distância ao segundo maior pico. Músicas com 90 s ou mais: trechos de 30 s em 15%, 50% e 85% da música, cada um buscando ±10 s em volta do offset geral.
+  - **ViewModel:** `BackingAlignmentViewModel` (em `TimelineEditorViewModel.Alignment`): análise em segundo plano com progresso e cancelar; confiança alta aplica direto; baixa pergunta antes; desfazer volta ao offset anterior (só na mesma música); deriva mostra o offset de cada trecho e sugere o mapa da backing; trocar de música cancela a análise.
+  - **UI:** linha nova na faixa Backing (botão, barra de progresso, Cancelar, Desfazer, texto do resultado). Textos nos 5 idiomas.
+  - **Testes:** 493 no total (sinais sintéticos com offset positivo, negativo e taxas diferentes; deriva por trecho repetido; músicas diferentes não são confiáveis; FFT conferida com a soma direta; leitura de WAV, progresso e cancelamento; fluxo do botão).
+- **Resultado com arquivos reais (teste do usuário):** "The Little Things Give You Away" ficou perfeita. Em "Chelsea Smile", "Faint" e "Somewhere I Belong" nenhum offset alinha a música inteira, nem de ouvido: as backings baixadas têm pequenas variações de andamento (microvariações), que não aparecem como deriva nos três trechos medidos. É limite do arquivo, não do alinhamento. Por isso o app avisa (dica do botão, resultado, diálogos de confiança baixa e de deriva) que o problema pode ser o arquivo, e o README recomenda gerar a backing a partir da música original com uma ferramenta de separação de faixas (Ultimate Vocal Remover ou Demucs, modelo htdemucs_6s), que fica alinhada com offset 0.

@@ -345,6 +345,23 @@ internal static partial class Translations
         ["Dlg_PresetMapBackingCreated"] = "O mapa \"{0}\" segue o tempo da backing. Ele aparece na timeline e toca quando a chave do player estiver em Backing.",
         ["PresetMap_BackingName"] = "{0} (backing)",
         ["Err_PresetMapBackingOnOriginal"] = "Um mapa da backing só pode tocar com a chave em Backing.",
-        ["Err_PresetMapNoBacking"] = "Esta música não tem backing track."
+        ["Err_PresetMapNoBacking"] = "Esta música não tem backing track.",
+        ["Btn_AutoAlign"] = "Alinhar automaticamente",
+        ["Tip_AutoAlign"] = "Compara a original com a backing (bateria e baixo) e acerta o offset sozinho. Os botões manuais continuam valendo.\nSe a backing baixada tiver pequenas variações de andamento em relação à original, nenhum offset alinha a música inteira: o problema é o arquivo, não o ajuste.",
+        ["Btn_UndoAlign"] = "Desfazer",
+        ["Tip_UndoAlign"] = "Volta ao offset de antes do alinhamento automático",
+        ["Align_Analyzing"] = "Analisando... {0}%",
+        ["Align_Applied"] = "Offset {0} aplicado (confiança {1}%). Se ainda desalinhar em outras partes, a diferença está no arquivo da backing.",
+        ["Align_NotApplied"] = "Offset sugerido {0} não aplicado (confiança {1}%).",
+        ["Align_Undone"] = "Offset voltou para {0}.",
+        ["Align_Canceled"] = "Alinhamento cancelado.",
+        ["Align_Failed"] = "Não foi possível analisar os arquivos.",
+        ["Align_Offline"] = "Arquivo offline: não dá para analisar.",
+        ["Align_ErrorTitle"] = "Alinhamento automático",
+        ["Err_AlignRead"] = "Não foi possível ler \"{0}\".",
+        ["Dlg_AlignLowTitle"] = "Confiança baixa",
+        ["Dlg_AlignLowText"] = "O alinhamento sugere o offset {0}, mas a confiança é baixa ({1}%). A backing pode ser de outra versão da música ou ter pouco em comum com a original.\n\nSe a backing tiver pequenas variações de andamento em relação à original, nenhum offset vai alinhar a música inteira: isso vem do arquivo e não tem como corrigir pelo alinhamento.\n\nAplicar mesmo assim? (Dá para desfazer.)",
+        ["Dlg_AlignDriftTitle"] = "A backing se desalinha ao longo da música",
+        ["Dlg_AlignDriftText"] = "O offset muda {0} entre o começo e o fim:\n{1}\n\nFoi aplicado o offset da música inteira. Para corrigir os trechos, crie um mapa da backing: na timeline, Mapas ▾ → \"Criar mapa da backing a partir deste...\" e ajuste os pontos que saíram do lugar.\n\nSe a backing varia o andamento o tempo todo, nem o mapa resolve por completo: o melhor é usar uma backing gerada a partir da própria música original (veja o guia de uso)."
     };
 }

@@ -56,6 +56,15 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     /// <summary>Sincronização dona deste editor (mapas de presets, modo, eventos).</summary>
     public SyncMappingViewModel Sync => _owner;
 
+    private BackingAlignmentViewModel? _alignment;
+
+    /// <summary>Alinhamento automático da faixa Backing (definido pelo app; nulo = botão escondido).</summary>
+    public BackingAlignmentViewModel? Alignment
+    {
+        get => _alignment;
+        set => SetProperty(ref _alignment, value);
+    }
+
     /// <summary>Depois de uma troca de idioma: relê os textos do editor e dos marcadores.</summary>
     public void RefreshLocalizedText()
     {

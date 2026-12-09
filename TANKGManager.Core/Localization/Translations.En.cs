@@ -330,6 +330,23 @@ internal static partial class Translations
         ["Dlg_PresetMapBackingCreated"] = "The map \"{0}\" follows the backing's time. It shows on the timeline and plays when the player switch is on Backing.",
         ["PresetMap_BackingName"] = "{0} (backing)",
         ["Err_PresetMapBackingOnOriginal"] = "A backing map can only play with the switch on Backing.",
-        ["Err_PresetMapNoBacking"] = "This song has no backing track."
+        ["Err_PresetMapNoBacking"] = "This song has no backing track.",
+        ["Btn_AutoAlign"] = "Align automatically",
+        ["Tip_AutoAlign"] = "Compares the original with the backing (drums and bass) and sets the offset for you. The manual buttons still work.\nIf the downloaded backing has small tempo variations compared to the original, no offset lines up the whole song: the problem is the file, not the setting.",
+        ["Btn_UndoAlign"] = "Undo",
+        ["Tip_UndoAlign"] = "Go back to the offset from before the automatic alignment",
+        ["Align_Analyzing"] = "Analyzing... {0}%",
+        ["Align_Applied"] = "Offset {0} applied (confidence {1}%). If other parts are still off, the difference is in the backing file.",
+        ["Align_NotApplied"] = "Suggested offset {0} not applied (confidence {1}%).",
+        ["Align_Undone"] = "Offset back to {0}.",
+        ["Align_Canceled"] = "Alignment canceled.",
+        ["Align_Failed"] = "Could not analyze the files.",
+        ["Align_Offline"] = "File offline: cannot analyze.",
+        ["Align_ErrorTitle"] = "Automatic alignment",
+        ["Err_AlignRead"] = "Could not read \"{0}\".",
+        ["Dlg_AlignLowTitle"] = "Low confidence",
+        ["Dlg_AlignLowText"] = "The alignment suggests offset {0}, but the confidence is low ({1}%). The backing may be from another version of the song or have little in common with the original.\n\nIf the backing has small tempo variations compared to the original, no offset will line up the whole song: this comes from the file and alignment cannot fix it.\n\nApply anyway? (You can undo it.)",
+        ["Dlg_AlignDriftTitle"] = "The backing drifts during the song",
+        ["Dlg_AlignDriftText"] = "The offset changes by {0} between the start and the end:\n{1}\n\nThe whole-song offset was applied. To fix the parts, create a backing map: on the timeline, Maps ▾ → \"Create backing map from this one...\" and adjust the points that moved.\n\nIf the backing changes tempo all the time, not even the map fully fixes it: the best option is a backing made from the original song itself (see the user guide)."
     };
 }

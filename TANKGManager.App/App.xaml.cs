@@ -81,6 +81,7 @@ public partial class App : Application
             var waveformService = new NAudioWaveformService();
             var presetMapRepository = new SqlitePresetMapRepository(connectionFactory);
             var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel, waveformService, presetMapRepository);
+            syncMappingViewModel.Timeline.Alignment = new BackingAlignmentViewModel(_playerViewModel, new BackingAlignmentService(), interactionService);
 
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,

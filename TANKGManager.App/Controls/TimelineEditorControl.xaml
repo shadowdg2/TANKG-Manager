@@ -323,6 +323,7 @@
                     Background="#141414" BorderBrush="#2E2E2E" BorderThickness="1" CornerRadius="4"
                     DataContext="{Binding Player}"
                     Visibility="{Binding HasBacking, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
                 <DockPanel LastChildFill="True">
                     <TextBlock DockPanel.Dock="Left" Text="{l:Tr Timeline_Backing}" Foreground="{DynamicResource AccentBrush}"
                                FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
@@ -363,6 +364,25 @@
                                Foreground="#6A6A6A" FontSize="11" TextTrimming="CharacterEllipsis"
                                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
                 </DockPanel>
+
+                <!-- Alinhamento automático (7E): analisa os dois arquivos; os botões manuais continuam acima -->
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                            DataContext="{Binding DataContext.Alignment, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Button Content="{l:Tr Btn_AutoAlign}" Command="{Binding AlignCommand}" ToolTip="{l:Tr Tip_AutoAlign}"
+                            Style="{StaticResource NudgeButtonStyle}" Padding="10,0"
+                            Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}" />
+                    <ProgressBar Width="120" Height="8" Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
+                                 VerticalAlignment="Center" Margin="0,0,6,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{l:Tr Common_Cancel}" Command="{Binding CancelCommand}"
+                            Style="{StaticResource NudgeButtonStyle}" Padding="10,0"
+                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="{l:Tr Btn_UndoAlign}" Command="{Binding UndoCommand}" ToolTip="{l:Tr Tip_UndoAlign}"
+                            Style="{StaticResource NudgeButtonStyle}" Padding="10,0" Margin="6,0,4,0"
+                            Visibility="{Binding CanUndo, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="#B3B3B3" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </StackPanel>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

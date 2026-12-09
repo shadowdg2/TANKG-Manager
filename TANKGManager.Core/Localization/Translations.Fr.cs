@@ -330,6 +330,23 @@ internal static partial class Translations
         ["Dlg_PresetMapBackingCreated"] = "La carte « {0} » suit le temps de la backing. Elle apparaît sur la timeline et joue quand le sélecteur du lecteur est sur Backing.",
         ["PresetMap_BackingName"] = "{0} (backing)",
         ["Err_PresetMapBackingOnOriginal"] = "Une carte de la backing ne peut jouer qu'avec le sélecteur sur Backing.",
-        ["Err_PresetMapNoBacking"] = "Ce titre n'a pas de backing track."
+        ["Err_PresetMapNoBacking"] = "Ce titre n'a pas de backing track.",
+        ["Btn_AutoAlign"] = "Aligner automatiquement",
+        ["Tip_AutoAlign"] = "Compare l'original et la backing (batterie et basse) et règle l'offset tout seul. Les boutons manuels restent disponibles.\nSi la backing téléchargée a de petites variations de tempo par rapport à l'original, aucun offset n'aligne tout le titre : le problème vient du fichier, pas du réglage.",
+        ["Btn_UndoAlign"] = "Annuler",
+        ["Tip_UndoAlign"] = "Revenir à l'offset d'avant l'alignement automatique",
+        ["Align_Analyzing"] = "Analyse... {0} %",
+        ["Align_Applied"] = "Offset {0} appliqué (confiance {1} %). Si d'autres passages restent décalés, la différence vient du fichier de la backing.",
+        ["Align_NotApplied"] = "Offset suggéré {0} non appliqué (confiance {1} %).",
+        ["Align_Undone"] = "Offset revenu à {0}.",
+        ["Align_Canceled"] = "Alignement annulé.",
+        ["Align_Failed"] = "Impossible d'analyser les fichiers.",
+        ["Align_Offline"] = "Fichier hors ligne : analyse impossible.",
+        ["Align_ErrorTitle"] = "Alignement automatique",
+        ["Err_AlignRead"] = "Impossible de lire « {0} ».",
+        ["Dlg_AlignLowTitle"] = "Confiance faible",
+        ["Dlg_AlignLowText"] = "L'alignement suggère l'offset {0}, mais la confiance est faible ({1} %). La backing est peut-être d'une autre version du titre ou a peu en commun avec l'original.\n\nSi la backing a de petites variations de tempo par rapport à l'original, aucun offset n'alignera tout le titre : cela vient du fichier et l'alignement ne peut pas le corriger.\n\nAppliquer quand même ? (Annulable.)",
+        ["Dlg_AlignDriftTitle"] = "La backing se décale au fil du titre",
+        ["Dlg_AlignDriftText"] = "L'offset varie de {0} entre le début et la fin :\n{1}\n\nL'offset du titre entier a été appliqué. Pour corriger les passages, créez une carte de la backing : sur la timeline, Cartes ▾ → « Créer une carte de la backing à partir de celle-ci... » et ajustez les points décalés.\n\nSi la backing change de tempo en permanence, même la carte ne suffit pas : le mieux est d'utiliser une backing générée à partir du titre original lui-même (voir le guide d'utilisation)."
     };
 }
