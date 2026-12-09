@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using System.Windows.Media;
+using TANKGManager.Core.Models;
 using TANKGManager.Core.Utils;
 using TANKGManager.Core.ViewModels;
 
@@ -202,6 +203,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         PreviewDragOver += Window_PreviewDragOver;
+        PreviewKeyDown += Window_PreviewKeyDown;
 
         _progressTimer = new DispatcherTimer
         {
@@ -211,6 +213,35 @@ public partial class MainWindow : Window
         _progressTimer.Start();
     }
 
+
+    /// <summary>
+    /// Atalhos de mídia (8A): só traduz a tecla; o que cada atalho faz fica no PlayerViewModel.
+    /// Não vale enquanto se digita numa caixa de texto; dentro da timeline, as setas continuam
+    /// sendo o ajuste fino dela.
+    /// </summary>
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not LibraryViewModel { PlayerViewModel: { } player }) return;
+        if (e.OriginalSource is TextBox or ComboBox or ComboBoxItem or PasswordBox) return;
+
+        var ctrl = Keyboard.Modifiers == ModifierKeys.Control;
+        var inTimeline = e.OriginalSource is DependencyObject source && TimelineEditor.IsAncestorOf(source);
+        MediaShortcut? shortcut = e.Key switch
+        {
+            Key.MediaPlayPause => MediaShortcut.PlayPause,
+            Key.MediaNextTrack => MediaShortcut.Next,
+            Key.MediaPreviousTrack => MediaShortcut.Previous,
+            Key.Space when Keyboard.Modifiers == ModifierKeys.None => MediaShortcut.PlayPause,
+            Key.Up when ctrl => MediaShortcut.VolumeUp,
+            Key.Down when ctrl => MediaShortcut.VolumeDown,
+            Key.Right when ctrl && !inTimeline => MediaShortcut.Next,
+            Key.Left when ctrl && !inTimeline => MediaShortcut.Previous,
+            _ => null
+        };
+
+        if (shortcut is { } s && player.ExecuteShortcut(s))
+            e.Handled = true;
+    }
 
     private void OnProgressTimerTick(object? sender, EventArgs e)
     {

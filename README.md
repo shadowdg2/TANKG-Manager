@@ -60,6 +60,11 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 - Use previous, play/pause, stop and next. You can click or drag the progress bar.
 - **Volume** uses a logarithmic scale, so small adjustments feel natural, and it is remembered between sessions.
 - Below the artist name you can see the current audio output, e.g. "Bit-perfect · 44.1 kHz · 16-bit".
+- **Keyboard shortcuts** (like Spotify; they do not apply while typing in a text box):
+  - **Space**: play / pause
+  - **Ctrl + ↑ / Ctrl + ↓**: volume up / down (5% steps)
+  - **Ctrl + → / Ctrl + ←**: next / previous song (inside the timeline, the arrows keep nudging the selected marker)
+  - The keyboard's **media keys** (Play/Pause, Next, Previous) also work while the app window is focused.
 
 ### 5. MIDI and the TANK-G
 - On startup the app **connects automatically** to the last interface you used, or to one whose name contains "TANK" or "Valeton".

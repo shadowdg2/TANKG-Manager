@@ -56,6 +56,11 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 - Use os controles de anterior, play/pause, parar e próxima. A barra de progresso aceita clique e arraste.
 - O **volume** é logarítmico, com um ajuste fino natural, e é lembrado entre sessões.
 - Abaixo do artista aparece a saída de áudio em uso, por exemplo "Bit-perfect · 44,1 kHz · 16 bits".
+- **Atalhos de teclado** (como no Spotify; não valem enquanto você digita numa caixa de texto):
+  - **Espaço**: tocar / pausar
+  - **Ctrl + ↑ / Ctrl + ↓**: aumentar / diminuir o volume (de 5 em 5%)
+  - **Ctrl + → / Ctrl + ←**: próxima música / música anterior (dentro da timeline, as setas continuam fazendo o ajuste fino do marcador selecionado)
+  - As **teclas de mídia** do teclado (Play/Pause, Próxima, Anterior) também funcionam com a janela do app em foco.
 
 ### 5. MIDI e a TANK-G
 - Ao abrir, o app **conecta sozinho** à última interface usada, ou a uma cujo nome contenha "TANK"/"Valeton".

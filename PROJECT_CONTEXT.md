@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música), 7C (vários mapas de presets) 7D (mapa de presets da backing) e 7E (alinhamento automático da backing) concluídas e validadas. Ver seção 12.  
+> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Próxima: 8B (BPM e contagem antes do play), seção 13.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -477,7 +477,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da sessão de 2026-12-08 (7A a 7E concluídas; cada etapa começa só com autorização do usuário)
+## 12. Escopo da sessão de 2026-12-08 (7A a 7E concluídas; próximas adições na seção 13)
 
 ### 12.0 Ordem das etapas e motivo
 Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
@@ -552,3 +552,27 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
   - **UI:** linha nova na faixa Backing (botão, barra de progresso, Cancelar, Desfazer, texto do resultado). Textos nos 5 idiomas.
   - **Testes:** 493 no total (sinais sintéticos com offset positivo, negativo e taxas diferentes; deriva por trecho repetido; músicas diferentes não são confiáveis; FFT conferida com a soma direta; leitura de WAV, progresso e cancelamento; fluxo do botão).
 - **Resultado com arquivos reais (teste do usuário):** "The Little Things Give You Away" ficou perfeita. Em "Chelsea Smile", "Faint" e "Somewhere I Belong" nenhum offset alinha a música inteira, nem de ouvido: as backings baixadas têm pequenas variações de andamento (microvariações), que não aparecem como deriva nos três trechos medidos. É limite do arquivo, não do alinhamento. Por isso o app avisa (dica do botão, resultado, diálogos de confiança baixa e de deriva) que o problema pode ser o arquivo, e o README recomenda gerar a backing a partir da música original com uma ferramenta de separação de faixas (Ultimate Vocal Remover ou Demucs, modelo htdemucs_6s), que fica alinhada com offset 0.
+
+## 13. Próximas adições (pedidas em 2026-12-08; cada uma começa só com autorização do usuário)
+
+### 13.1 Etapa 8A — controles de mídia pelo teclado (concluída e validada)
+- Atalhos no estilo do Spotify, valendo na janela do app:
+  - **Espaço:** tocar / pausar.
+  - **Ctrl + ↑ / Ctrl + ↓:** aumentar / diminuir o volume.
+  - **Ctrl + → / Ctrl + ←:** próxima música / música anterior.
+  - As teclas de mídia do teclado (Play/Pause, Próxima, Anterior) também funcionam.
+- Os atalhos **não** valem enquanto o foco estiver numa caixa de texto (busca, nomes, tempo na timeline), para não atrapalhar a digitação; a timeline mantém os atalhos que já tem.
+- Os atalhos chamam os comandos que já existem no `PlayerViewModel` (sem regra nova no code-behind).
+- O README (en/pt) ganha uma seção com a lista de atalhos.
+- **Implementado:** enum `MediaShortcut` (Core) e `PlayerViewModel.ExecuteShortcut` (volume em passos de 5%, arredondado e limitado a 0–100%; tocar/pausar, próxima e anterior usam os comandos existentes). `MainWindow.Window_PreviewKeyDown` só traduz a tecla: ignora TextBox/ComboBox/PasswordBox; Espaço sem modificador sempre toca/pausa (mesmo com um botão em foco); Ctrl + ←/→ dentro da timeline fica com o ajuste fino dela. Sem textos novos de tela. README seção 4 (Player). Testes: 496 no total.
+
+### 13.2 Etapa 8B — BPM da música e contagem de um compasso antes do play (escopo, não iniciada)
+- **Detectar o BPM:** analisar a música e sugerir o BPM, aproveitando o processo do alinhamento automático (7E): o mesmo envelope de ataques serve para achar o período das batidas (autocorrelação). O usuário pode confirmar ou corrigir o valor (inclusive metade/dobro), e o BPM fica salvo na música.
+- **Contagem antes de começar:** opção para que músicas com BPM definido, ao dar play, esperem **um compasso** antes de a música começar, com um **metrônomo** tocando nesse compasso (ex.: 4 cliques em 4/4). Serve para dar tempo de pegar a palheta e entrar no tempo.
+- A definir na hora da etapa: onde ligar/desligar a opção (geral, por música e/ou por setlist), fórmula de compasso (padrão 4/4), volume do clique, e se a contagem vale também ao trocar de música na setlist e ao retomar de uma pausa.
+- O MIDI/presets continuam no tempo da música: a contagem acontece antes do 00:00.
+
+### 13.3 Versão 1.0.3
+- `<Version>1.0.3</Version>` no csproj; `Gerar-Release.ps1` gera `release/TANK-G-Manager-v1.0.3-win-x64.zip`. O banco é atualizado sozinho ao abrir (da versão 4 para a 7 do esquema), sem perder dados: os presets existentes viram o mapa padrão de cada música.
+- Notas da versão (en/pt) em `docs/release-notes/v1.0.3.md`, para colar no GitHub Releases.
+- Conteúdo: 7A rolagem ao arrastar na setlist, 7B afinação por música, 7C vários mapas de presets, 7D mapa da backing, 7E alinhamento automático da backing, 8A atalhos de teclado.

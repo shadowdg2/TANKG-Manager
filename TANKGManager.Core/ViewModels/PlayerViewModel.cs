@@ -174,6 +174,41 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     public int VolumePercent => (int)Math.Round(Volume * 100);
 
+    /// <summary>Passo do volume nos atalhos Ctrl + ↑/↓ (5%).</summary>
+    public const float VolumeShortcutStep = 0.05f;
+
+    /// <summary>
+    /// Executa um atalho de mídia do teclado (8A). Devolve true se fez algo
+    /// (a janela então marca a tecla como tratada).
+    /// </summary>
+    public bool ExecuteShortcut(MediaShortcut shortcut)
+    {
+        switch (shortcut)
+        {
+            case MediaShortcut.VolumeUp:
+            case MediaShortcut.VolumeDown:
+                var step = shortcut == MediaShortcut.VolumeUp ? VolumeShortcutStep : -VolumeShortcutStep;
+                // Arredonda para múltiplos de 5% para o número ficar "redondo".
+                Volume = (float)(Math.Round((Volume + step) / VolumeShortcutStep) * VolumeShortcutStep);
+                return true;
+            case MediaShortcut.PlayPause:
+                return Run(PlayPauseCommand);
+            case MediaShortcut.Next:
+                return Run(NextTrackCommand);
+            case MediaShortcut.Previous:
+                return Run(PreviousTrackCommand);
+            default:
+                return false;
+        }
+
+        static bool Run(System.Windows.Input.ICommand command)
+        {
+            if (!command.CanExecute(null)) return false;
+            command.Execute(null);
+            return true;
+        }
+    }
+
     public AudioOutputDevice? SelectedOutputDevice
     {
         get => _selectedOutputDevice;
