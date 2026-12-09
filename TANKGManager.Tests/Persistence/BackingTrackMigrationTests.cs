@@ -27,7 +27,7 @@ public sealed class BackingTrackMigrationTests
 
             var addedAt = DateTimeOffset.Parse("2026-11-01T10:00:00.0000000-03:00", CultureInfo.InvariantCulture);
             var track = new Track(Guid.NewGuid(), @"C:\Music\Antiga.mp3", "hash-antiga", "Antiga", "Banda", "Disco", 3, 200_000, false, addedAt);
-            await trackRepo.AddAsync(track);
+            await AddLegacyTrackAsync(db, track);
             // Setlist gravada como na 1.0 (sem as colunas que vieram depois).
             var setlist = new Setlist(Guid.NewGuid(), "Show", addedAt);
             await using (var conn = await db.ConnectionFactory.CreateOpenConnectionAsync())
@@ -125,8 +125,8 @@ public sealed class BackingTrackMigrationTests
             // usuário) e outra em Backing (o padrão).
             await db.Initializer.MigrateToAsync(2);
             var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
-            var faint = await trackRepo.AddAsync(new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 1_000, false, DateTimeOffset.UtcNow));
-            var numb = await trackRepo.AddAsync(new Track(Guid.NewGuid(), @"C:\M\Numb.mp3", "h2", "Numb", "LP", "Meteora", 2, 1_000, false, DateTimeOffset.UtcNow));
+            var faint = await AddLegacyTrackAsync(db, new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 1_000, false, DateTimeOffset.UtcNow));
+            var numb = await AddLegacyTrackAsync(db, new Track(Guid.NewGuid(), @"C:\M\Numb.mp3", "h2", "Numb", "LP", "Meteora", 2, 1_000, false, DateTimeOffset.UtcNow));
             var faintBt = Guid.NewGuid();
             var numbBt = Guid.NewGuid();
 
@@ -175,7 +175,7 @@ public sealed class BackingTrackMigrationTests
         {
             await db.Initializer.MigrateToAsync(3);
             var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
-            var song = await trackRepo.AddAsync(new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 1_000, false, DateTimeOffset.UtcNow));
+            var song = await AddLegacyTrackAsync(db, new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 1_000, false, DateTimeOffset.UtcNow));
             var btId = Guid.NewGuid();
             var setlistId = Guid.NewGuid();
 
@@ -195,7 +195,7 @@ public sealed class BackingTrackMigrationTests
             }
 
             await db.InitializeAsync();
-            Assert.Equal(4, await db.Initializer.GetSchemaVersionAsync());
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, await db.Initializer.GetSchemaVersionAsync());
 
             // Backing intacta.
             var backingRepo = new SqliteBackingTrackRepository(db.ConnectionFactory);
@@ -242,6 +242,59 @@ public sealed class BackingTrackMigrationTests
         {
             await db.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task UpgradeFromVersion4_KeepsTracksAndAddsAnEmptyTuning()
+    {
+        var db = new TempSqliteDatabase();
+        try
+        {
+            await db.Initializer.MigrateToAsync(4);
+            var addedAt = DateTimeOffset.Parse("2026-11-01T10:00:00.0000000-03:00", CultureInfo.InvariantCulture);
+            var song = await AddLegacyTrackAsync(db, new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 162_000, true, addedAt));
+
+            await db.InitializeAsync();
+            Assert.Equal(5, await db.Initializer.GetSchemaVersionAsync());
+
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var loaded = (await trackRepo.GetByIdAsync(song.Id))!;
+            Assert.Equal("Faint", loaded.Title);
+            Assert.Equal(162_000, loaded.DurationMs);
+            Assert.True(loaded.IsOffline);
+            Assert.Equal(addedAt, loaded.AddedAt);
+            Assert.Null(loaded.Tuning);
+
+            await trackRepo.SetTuningAsync([song.Id], "Drop D");
+            Assert.Equal("Drop D", (await trackRepo.GetByIdAsync(song.Id))!.Tuning);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    /// <summary>Grava uma música como as versões antigas do banco (sem as colunas que vieram depois).</summary>
+    private static async Task<Track> AddLegacyTrackAsync(TempSqliteDatabase db, Track track)
+    {
+        await using var conn = await db.ConnectionFactory.CreateOpenConnectionAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO Tracks (Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt)
+            VALUES ($id, $path, $hash, $title, $artist, $album, $number, $duration, $offline, $addedAt);
+            """;
+        cmd.Parameters.AddWithValue("$id", track.Id.ToString());
+        cmd.Parameters.AddWithValue("$path", track.FilePath);
+        cmd.Parameters.AddWithValue("$hash", track.FileHash);
+        cmd.Parameters.AddWithValue("$title", track.Title);
+        cmd.Parameters.AddWithValue("$artist", track.Artist);
+        cmd.Parameters.AddWithValue("$album", track.Album);
+        cmd.Parameters.AddWithValue("$number", (object?)track.TrackNumber ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$duration", track.DurationMs);
+        cmd.Parameters.AddWithValue("$offline", track.IsOffline ? 1 : 0);
+        cmd.Parameters.AddWithValue("$addedAt", track.AddedAt.ToString("O", CultureInfo.InvariantCulture));
+        await cmd.ExecuteNonQueryAsync();
+        return track;
     }
 
     private static async Task<bool> TableExistsAsync(TempSqliteDatabase db, string table)

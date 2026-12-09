@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.2 (backing tracks, etapas 6A–6C validadas pelo usuário). Próxima sessão: sincronização automática da backing (6D) e afinação por música (seção 12).  
+> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar) e 7B (afinação por música) concluídas e validadas; próxima: 7C (vários mapas de presets). Ver seção 12.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -477,7 +477,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da sessão de 2026-12-08 (decisões confirmadas pelo usuário; aguardando autorização para começar a 7A)
+## 12. Escopo da sessão de 2026-12-08 (7A e 7B concluídas; cada etapa começa só com autorização do usuário)
 
 ### 12.0 Ordem das etapas e motivo
 Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
@@ -490,16 +490,24 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 | **7D** | Mapa de presets próprio para a backing | É um mapa da 7C que segue o tempo da backing em vez do original. |
 | **7E** | Alinhamento automático da backing (antiga 6D) | A mais arriscada tecnicamente. No fim, ela também mede se a backing "deriva" e pode sugerir o mapa da 7D. |
 
-### 12.1 Etapa 7A — rolagem automática ao arrastar na setlist
+### 12.1 Etapa 7A — rolagem automática ao arrastar na setlist (concluída e validada)
 - **Problema:** ao arrastar uma música na setlist para mudar a ordem, a lista não rola sozinha quando o destino está fora da tela.
 - **Correção:** perto da borda de cima/baixo da lista, durante o arraste, o `ScrollViewer` rola sozinho (mais rápido quanto mais perto da borda); a linha que mostra o destino acompanha. Só a parte visual do arraste fica no code-behind (como hoje); a regra de reordenar continua no ViewModel.
+- **Implementado:** `ListReorderMath.GetAutoScrollStep(posição, altura visível, faixa da borda, passo máximo)` no Core (faixa de 60 px limitada a 1/3 da lista; velocidade proporcional; além da borda = máxima; mínimo de 1 px). No `MainWindow.xaml.cs`, um `DispatcherTimer` de 30 ms (passo máximo 22 px ≈ 730 px/s) roda só durante o `DoDragDrop`; o `PreviewDragOver` da janela guarda a posição do mouse relativa ao `FlatTrackScroll`, então passar da borda continua rolando. A linha de destino é recalculada a cada passo (`UpdateDropIndicator`).
 
-### 12.2 Etapa 7B — afinação por música
+### 12.2 Etapa 7B — afinação por música (concluída e validada)
 - Cada música pode ter uma afinação (E Standard, Eb Standard, D Standard, Drop D, Drop C#, Drop C, C Standard, Drop B, B Standard, Open G, DADGAD, personalizada com texto livre).
 - Definida pelo botão direito na música; aparece como selo na linha da música e no player; filtro por afinação na biblioteca.
 - **Álbum inteiro (decidido):** também dá para definir pelo álbum, aplicando a todas as músicas dele. Quando as músicas do álbum têm afinações diferentes, o álbum mostra **"Variável"**; o campo também pode ficar **em branco** (sem afinação definida). "Variável" é calculado a partir das músicas, não é gravado.
 - Dados: coluna `Tuning` (texto, opcional) em `Tracks` (nova migração). Os nomes das afinações não são traduzidos; os rótulos passam pelo `Loc`.
 - Extra a combinar: na setlist, avisar quando a próxima música muda de afinação.
+- **Implementado:**
+  - **Core:** `GuitarTuning` com categorias (`Groups`: 6 cordas padrão de E a G Standard; 6 cordas drop de Drop D a Drop G; abertas e alternativas; 7 cordas com sufixo "(7)"), `Normalize` (limpa espaços, vazio = null, nome padrão das prontas, máximo 40 caracteres), `Summarize` (uma só / "Variável" / nenhuma; músicas sem afinação não tornam o álbum variável), `SortForDisplay` e `FindGroup`. `Track.Tuning` + `WithTuning`.
+  - **Banco:** migração 5 (`Tracks.Tuning` TEXT opcional + índice). `ITrackRepository.SetTuningAsync(ids, afinação)` grava várias músicas numa transação; `UpdateAsync` também grava a afinação. A verificação de integridade e o "Relocalizar" preservam a afinação.
+  - **Biblioteca:** botão direito na música → "Afinação..."; álbum pelo botão direito no cartão (Álbuns) ou no cabeçalho (Artistas) e pelo botão "Afinação do álbum" na página do álbum. Selo cinza ao lado do título e no player (atualizado na hora com `PlayerViewModel.ApplyTrackUpdate`, sem recarregar o áudio). Álbum mostra a afinação, "Variável" ou nada, sempre calculado sobre todas as músicas dele.
+  - **Filtro:** caixa no cabeçalho (Todas / Sem afinação / afinações usadas), válida em Todas as músicas, Álbuns e Artistas; escondida nas setlists, para não esconder músicas durante a reordenação.
+  - **Diálogo:** Categoria → Afinação, ou "Personalizada" com campo de nome e lista das personalizadas já usadas. Usa só caixas de seleção comuns, porque a caixa editável não mostrava o texto no tema escuro. "Sem afinação" limpa.
+  - **Testes:** 461 no total (normalização, categorias, resumo, migração 4→5, repositório, integridade e fluxo da biblioteca com filtro).
 
 ### 12.3 Etapa 7C — vários mapas de presets por música ("presets de presets")
 - **Motivo:** guitarra base e solo trocam de preset em momentos diferentes. Cada música passa a ter um ou mais **mapas** (linhas do tempo de presets) com nome, por exemplo "Base" e "Solo".

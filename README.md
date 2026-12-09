@@ -53,7 +53,7 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ### 3. Setlists
 - Create a setlist in the sidebar and add songs with **right-click → Add to Setlist**.
-- To change the order, **drag the songs** inside the setlist. A colored line shows where the song will land.
+- To change the order, **drag the songs** inside the setlist. A colored line shows where the song will land. Near the top or bottom edge, the list scrolls by itself.
 - **Right-click a setlist** to rename or delete it, or to choose whether its songs with a backing track start on the **backing track** or on the **original song**.
 
 ### 4. Player
@@ -82,16 +82,21 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 - **Which one starts playing:** your choice for the song comes first, then the setlist's choice (right-click the setlist), then **Settings → Audio**.
 - With a backing track the output is "Mixed" (not bit-perfect), because both files are mixed together. Removing the link never deletes the file. If you move the file, use **Backing track... → Relocate**: the sync is kept.
 
-### 8. Settings (⚙)
+### 8. Guitar tuning
+- Right-click a song → **Tuning...**: pick a category (6-string standard, 6-string drop down to Drop G, open/alternate, 7-string) and a tuning, or choose **Custom** and type any name. **No tuning** clears it.
+- For a whole album, right-click the album (or use **Album tuning** on the album page). If its songs use different tunings, the album shows **Variable**.
+- The tuning appears next to the song title and in the player. Use the **tuning filter** at the top of the library to show only the songs in one tuning.
+
+### 9. Settings (⚙)
 - **Accent color:** pick a color on the color wheel. The preview is instant; confirm with Save.
 - **Language:** English, Portuguese, Spanish, French or German. The default, "Automatic", follows your Windows language (or English if Windows uses another language). The change applies immediately, without restarting.
 - **Bit-perfect (exclusive mode):** sends audio to the sound card without mixing or resampling, like foobar2000's WASAPI Exclusive output. Other programs are muted while the app plays. If the sound card doesn't accept the file's format, the app falls back to shared mode automatically.
 
-### 9. Remove or locate songs
+### 10. Remove or locate songs
 - Use the **✕** button on a row, or right-click → **Remove from library**, to remove a song. The file on disk is **not deleted**.
 - If you move a file, the song shows up as offline. Use **Locate** to point to its new path without losing its mappings.
 
-### 10. Where is my data?
+### 11. Where is my data?
 - Library, setlists, mappings and settings are stored in `%LocalAppData%\TANKGManager`.
 - To move everything to another PC, copy that folder.
 

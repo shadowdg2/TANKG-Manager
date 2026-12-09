@@ -23,4 +23,34 @@ public static class ListReorderMath
     /// </summary>
     public static int InsertionToTargetIndex(int currentIndex, int insertionIndex) =>
         insertionIndex > currentIndex ? insertionIndex - 1 : insertionIndex;
+
+    /// <summary>
+    /// Rolagem automática durante o arraste: quanto rolar (em pixels, a cada passo) conforme a
+    /// posição do mouse na área visível da lista. Negativo = para cima, positivo = para baixo,
+    /// 0 = fora das bordas. Dentro da faixa da borda, a velocidade cresce quanto mais perto dela;
+    /// passando da borda (mouse acima ou abaixo da lista), rola na velocidade máxima.
+    /// </summary>
+    /// <param name="pointerY">Posição do mouse relativa ao topo da área visível.</param>
+    /// <param name="viewportHeight">Altura da área visível.</param>
+    /// <param name="edgeZone">Altura da faixa de cada borda que ativa a rolagem (limitada a 1/3 da área).</param>
+    /// <param name="maxStep">Passo máximo, em pixels.</param>
+    public static double GetAutoScrollStep(double pointerY, double viewportHeight, double edgeZone, double maxStep)
+    {
+        if (viewportHeight <= 0 || edgeZone <= 0 || maxStep <= 0 || double.IsNaN(pointerY))
+            return 0;
+
+        var zone = Math.Min(edgeZone, viewportHeight / 3);
+
+        double strength;
+        if (pointerY < zone)
+            strength = -(zone - pointerY) / zone;
+        else if (pointerY > viewportHeight - zone)
+            strength = (pointerY - (viewportHeight - zone)) / zone;
+        else
+            return 0;
+
+        strength = Math.Clamp(strength, -1, 1);
+        var step = maxStep * strength;
+        return Math.Abs(step) < 1 ? Math.Sign(step) : step; // sempre anda pelo menos 1 px
+    }
 }

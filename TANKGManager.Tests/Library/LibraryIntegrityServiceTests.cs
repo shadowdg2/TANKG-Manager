@@ -38,6 +38,7 @@ public sealed class LibraryIntegrityServiceTests : IDisposable
 
             var track1 = await importService.ImportTrackAsync(wav1);
             var track2 = await importService.ImportTrackAsync(wav2);
+            await trackRepo.SetTuningAsync([track1.Id], "Drop D");
 
             // Move wav1 para fora do caminho original
             File.Move(wav1, backupPath);
@@ -49,6 +50,7 @@ public sealed class LibraryIntegrityServiceTests : IDisposable
             Assert.Equal(1, firstScan.TotalOfflineCount);
 
             Assert.True((await trackRepo.GetByIdAsync(track1.Id))!.IsOffline);
+            Assert.Equal("Drop D", (await trackRepo.GetByIdAsync(track1.Id))!.Tuning); // não se perde
             Assert.False((await trackRepo.GetByIdAsync(track2.Id))!.IsOffline);
 
             // Retorna wav1 para o caminho original

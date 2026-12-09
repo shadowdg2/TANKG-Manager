@@ -53,6 +53,12 @@ public partial class MainWindow : Window
 
     private bool CanReorder => DataContext is LibraryViewModel { IsSetlistSelected: true };
 
+    // Rolagem automática: perto da borda de cima/baixo (ou além dela), a lista rola sozinha.
+    private const double AutoScrollEdgeZone = 60;  // px de cada borda que ativam a rolagem
+    private const double AutoScrollMaxStep = 22;   // px por passo (~730 px/s)
+    private DispatcherTimer? _autoScrollTimer;
+    private Point? _dragPointInScroll;             // último ponto do mouse, relativo à área visível
+
     private void FlatTrackList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         _dragCandidate = null;
@@ -79,8 +85,59 @@ public partial class MainWindow : Window
 
         var item = _dragCandidate;
         _dragCandidate = null;
-        DragDrop.DoDragDrop(FlatTrackList, new DataObject(TrackDragFormat, item), DragDropEffects.Move);
-        DropIndicator.Visibility = Visibility.Collapsed;
+        StartAutoScroll();
+        try
+        {
+            DragDrop.DoDragDrop(FlatTrackList, new DataObject(TrackDragFormat, item), DragDropEffects.Move);
+        }
+        finally
+        {
+            StopAutoScroll();
+            DropIndicator.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void StartAutoScroll()
+    {
+        _dragPointInScroll = null;
+        _autoScrollTimer ??= CreateAutoScrollTimer();
+        _autoScrollTimer.Start();
+    }
+
+    private void StopAutoScroll()
+    {
+        _autoScrollTimer?.Stop();
+        _dragPointInScroll = null;
+    }
+
+    private DispatcherTimer CreateAutoScrollTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        timer.Tick += (_, _) =>
+        {
+            if (_dragPointInScroll is not { } point) return;
+
+            var step = ListReorderMath.GetAutoScrollStep(point.Y, FlatTrackScroll.ViewportHeight, AutoScrollEdgeZone, AutoScrollMaxStep);
+            if (step == 0) return;
+
+            var before = FlatTrackScroll.VerticalOffset;
+            FlatTrackScroll.ScrollToVerticalOffset(before + step);
+            FlatTrackScroll.UpdateLayout();
+            if (FlatTrackScroll.VerticalOffset == before) return; // já está no começo/fim
+
+            // O conteúdo andou embaixo do mouse parado: reposiciona a linha de destino.
+            var inList = FlatTrackScroll.TranslatePoint(point, FlatTrackList);
+            UpdateDropIndicator(inList.Y);
+        };
+        return timer;
+    }
+
+    // Acompanha o mouse na janela inteira: passar da borda da lista (sobre o cabeçalho ou o
+    // player) continua rolando na velocidade máxima.
+    private void Window_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (_autoScrollTimer?.IsEnabled == true && e.Data.GetDataPresent(TrackDragFormat))
+            _dragPointInScroll = e.GetPosition(FlatTrackScroll);
     }
 
     private void FlatTrackList_DragOver(object sender, DragEventArgs e)
@@ -93,8 +150,14 @@ public partial class MainWindow : Window
         }
 
         e.Effects = DragDropEffects.Move;
+        UpdateDropIndicator(e.GetPosition(FlatTrackList).Y);
+        e.Handled = true;
+    }
+
+    private void UpdateDropIndicator(double mouseYInList)
+    {
         var rows = GetRowBounds();
-        var insertion = ListReorderMath.GetInsertionIndex(e.GetPosition(FlatTrackList).Y, rows);
+        var insertion = ListReorderMath.GetInsertionIndex(mouseYInList, rows);
 
         var y = rows.Count == 0 ? 0
               : insertion < rows.Count ? rows[insertion].Top
@@ -102,7 +165,6 @@ public partial class MainWindow : Window
         Canvas.SetTop(DropIndicator, y - 2);
         DropIndicator.Width = FlatTrackList.ActualWidth;
         DropIndicator.Visibility = Visibility.Visible;
-        e.Handled = true;
     }
 
     private void FlatTrackList_DragLeave(object sender, DragEventArgs e) =>
@@ -139,6 +201,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        PreviewDragOver += Window_PreviewDragOver;
 
         _progressTimer = new DispatcherTimer
         {

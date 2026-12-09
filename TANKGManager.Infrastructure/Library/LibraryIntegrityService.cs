@@ -57,7 +57,8 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
                 track.TrackNumber,
                 track.DurationMs,
                 isOffline: shouldBeOffline,
-                track.AddedAt);
+                track.AddedAt,
+                track.Tuning);
 
             await _trackRepository.UpdateAsync(updated, cancellationToken).ConfigureAwait(false);
 
@@ -197,7 +198,8 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
             existing.TrackNumber,
             existing.DurationMs,
             isOffline: false,
-            existing.AddedAt);
+            existing.AddedAt,
+            existing.Tuning);
 
         await _trackRepository.UpdateAsync(relinked, cancellationToken).ConfigureAwait(false);
         return relinked;

@@ -14,4 +14,7 @@ public interface ITrackRepository
     Task<IReadOnlyList<Track>> GetAllAsync(CancellationToken cancellationToken = default);
     Task UpdateAsync(Track track, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Mesma afinação para várias músicas (null = sem afinação), numa transação.</summary>
+    Task SetTuningAsync(IReadOnlyCollection<Guid> trackIds, string? tuning, CancellationToken cancellationToken = default);
 }

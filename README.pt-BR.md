@@ -49,7 +49,7 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ### 3. Setlists
 - Crie uma setlist na barra lateral e adicione músicas a ela pelo **menu do botão direito → Adicionar à Setlist**.
-- Para mudar a ordem, **arraste as músicas** dentro da setlist. Uma linha colorida mostra onde a música vai cair.
+- Para mudar a ordem, **arraste as músicas** dentro da setlist. Uma linha colorida mostra onde a música vai cair. Perto da borda de cima ou de baixo, a lista rola sozinha.
 - **Clique com o botão direito numa setlist** para renomear, excluir ou escolher se as músicas com backing track começam na **backing** ou na **música original**.
 
 ### 4. Player
@@ -78,16 +78,21 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 - **Qual começa tocando:** vale primeiro a sua escolha na música, depois a da setlist (botão direito na setlist) e, por fim, **Configurações → Áudio**.
 - Com backing, a saída fica "Mixado" (não bit-perfect), porque os dois arquivos são misturados. Remover o vínculo nunca apaga o arquivo. Se você mover o arquivo, use **Backing track... → Relocalizar**: a sincronização é mantida.
 
-### 8. Configurações (⚙)
+### 8. Afinação da guitarra
+- Botão direito na música → **Afinação...**: escolha a categoria (6 cordas padrão, 6 cordas drop até Drop G, abertas/alternativas, 7 cordas) e a afinação, ou use **Personalizada** e digite qualquer nome. **Sem afinação** limpa.
+- Para o álbum inteiro, clique com o botão direito no álbum (ou use **Afinação do álbum** na página dele). Se as músicas tiverem afinações diferentes, o álbum mostra **Variável**.
+- A afinação aparece ao lado do título da música e no player. Use o **filtro de afinação** no topo da biblioteca para ver só as músicas de uma afinação.
+
+### 9. Configurações (⚙)
 - **Cor de destaque:** escolha a cor na roda de cores. A pré-visualização é imediata e você confirma em Salvar.
 - **Idioma:** português, inglês, espanhol, francês ou alemão. O padrão, "Automático", segue o idioma do Windows (ou inglês, se o Windows estiver em outro idioma). A troca vale na hora, sem reiniciar.
 - **Bit-perfect (modo exclusivo):** envia o áudio à placa sem mixagem nem reamostragem, como o WASAPI Exclusive do foobar2000. Outros programas ficam sem som enquanto o app toca. Se a placa não aceitar o formato, o app volta sozinho ao modo compartilhado.
 
-### 9. Remover ou relocalizar músicas
+### 10. Remover ou relocalizar músicas
 - Use o botão **✕** da linha, ou o botão direito → **Remover**, para tirar a música da biblioteca. O arquivo no disco **não é apagado**.
 - Se você mover um arquivo de lugar, a música aparece como offline. Use **Relocalizar** para apontar o novo caminho, sem perder os mapeamentos.
 
-### 10. Onde ficam meus dados
+### 11. Onde ficam meus dados
 - Biblioteca, setlists, mapeamentos e configurações ficam em `%LocalAppData%\TANKGManager`.
 - Para levar tudo para outro PC, copie essa pasta.
 

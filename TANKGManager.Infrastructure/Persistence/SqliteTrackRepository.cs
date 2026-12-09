@@ -27,8 +27,8 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO Tracks (Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt)
-            VALUES ($id, $filePath, $fileHash, $title, $artist, $album, $trackNumber, $durationMs, $isOffline, $addedAt);
+            INSERT INTO Tracks (Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning)
+            VALUES ($id, $filePath, $fileHash, $title, $artist, $album, $trackNumber, $durationMs, $isOffline, $addedAt, $tuning);
             """;
         BindTrackParameters(cmd, track);
 
@@ -49,7 +49,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
             FROM Tracks
             WHERE Id = $id;
             """;
@@ -69,7 +69,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
             FROM Tracks
             WHERE FilePath = $filePath;
             """;
@@ -89,7 +89,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
             FROM Tracks
             WHERE FileHash = $fileHash;
             """;
@@ -106,7 +106,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
             FROM Tracks
             ORDER BY Artist COLLATE NOCASE, Album COLLATE NOCASE, COALESCE(TrackNumber, 2147483647), Title COLLATE NOCASE;
             """;
@@ -137,7 +137,8 @@ public sealed class SqliteTrackRepository : ITrackRepository
                 TrackNumber = $trackNumber,
                 DurationMs = $durationMs,
                 IsOffline = $isOffline,
-                AddedAt = $addedAt
+                AddedAt = $addedAt,
+                Tuning = $tuning
             WHERE Id = $id;
             """;
         BindTrackParameters(cmd, track);
@@ -176,6 +177,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         cmd.Parameters.AddWithValue("$durationMs", track.DurationMs);
         cmd.Parameters.AddWithValue("$isOffline", track.IsOffline ? 1 : 0);
         cmd.Parameters.AddWithValue("$addedAt", track.AddedAt.ToString("O", CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("$tuning", (object?)track.Tuning ?? DBNull.Value);
     }
 
     private static Track MapTrack(SqliteDataReader reader)
@@ -190,6 +192,32 @@ public sealed class SqliteTrackRepository : ITrackRepository
             trackNumber: reader.IsDBNull(6) ? null : reader.GetInt32(6),
             durationMs: reader.GetInt64(7),
             isOffline: reader.GetInt32(8) != 0,
-            addedAt: DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+            addedAt: DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+            tuning: reader.IsDBNull(10) ? null : reader.GetString(10));
+    }
+
+    /// <summary>
+    /// Define a mesma afinação para várias músicas de uma vez (ex.: um álbum inteiro), numa só
+    /// transação. null = sem afinação. Ids que não existem são ignorados.
+    /// </summary>
+    public async Task SetTuningAsync(IReadOnlyCollection<Guid> trackIds, string? tuning, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(trackIds);
+        if (trackIds.Count == 0) return;
+
+        var normalized = GuitarTuning.Normalize(tuning);
+
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var id in trackIds)
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.Transaction = transaction;
+            cmd.CommandText = "UPDATE Tracks SET Tuning = $tuning WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$tuning", (object?)normalized ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$id", id.ToString());
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 }

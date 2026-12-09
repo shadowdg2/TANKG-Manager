@@ -51,6 +51,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
                 OnPropertyChanged(nameof(Title));
                 OnPropertyChanged(nameof(Artist));
                 OnPropertyChanged(nameof(Album));
+                OnPropertyChanged(nameof(Tuning));
+                OnPropertyChanged(nameof(HasTuning));
                 OnPropertyChanged(nameof(HasTrack));
                 _ = LoadAlbumArtAsync(value);
             }
@@ -60,6 +62,28 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     public string Title => CurrentTrack?.Title ?? Loc.T("Player_NoTrack");
     public string Artist => CurrentTrack?.Artist ?? "-";
     public string Album => CurrentTrack?.Album ?? "-";
+
+    /// <summary>Afinação da música tocando (selo no player); null = não definida.</summary>
+    public string? Tuning => CurrentTrack?.Tuning;
+    public bool HasTuning => Tuning is not null;
+
+    /// <summary>
+    /// Dados de uma música mudaram na biblioteca (ex.: afinação): atualiza a música atual e a fila
+    /// sem recarregar o áudio.
+    /// </summary>
+    public void ApplyTrackUpdate(Track updated)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+
+        for (var i = 0; i < _queue.Count; i++)
+            if (_queue[i].Id == updated.Id) _queue[i] = updated;
+
+        if (_currentTrack?.Id != updated.Id) return;
+        _currentTrack = updated;
+        OnPropertyChanged(nameof(CurrentTrack));
+        OnPropertyChanged(nameof(Tuning));
+        OnPropertyChanged(nameof(HasTuning));
+    }
     public bool HasTrack => CurrentTrack is not null;
 
     /// <summary>Capa do álbum da faixa em reprodução (null = sem capa).</summary>

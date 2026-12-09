@@ -50,6 +50,7 @@ public sealed class LibraryViewModel : ViewModelBase
             foreach (var track in album.Tracks) track.RefreshAllBindings();
         }
         foreach (var track in DisplayedTracks) track.RefreshAllBindings();
+        RebuildTuningFilterOptions(); // "Todas as afinações", "Sem afinação"
     }
 
     public PlayerViewModel PlayerViewModel { get; }
@@ -72,6 +73,7 @@ public sealed class LibraryViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsFlatTrackListVisible));
                 OnPropertyChanged(nameof(IsAlbumGridVisible));
                 OnPropertyChanged(nameof(IsAlbumDetailVisible));
+                OnPropertyChanged(nameof(IsTuningFilterVisible));
             }
         }
     }
@@ -172,6 +174,34 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Menu "Backing track...": vincular, trocar ou remover a backing da música.</summary>
     public AsyncRelayCommand ManageBackingTrackCommand { get; }
 
+    /// <summary>Botão direito na música: "Afinação...".</summary>
+    public AsyncRelayCommand SetTrackTuningCommand { get; }
+
+    /// <summary>Afinação do álbum inteiro (cartão do álbum, página do álbum e aba Artistas).</summary>
+    public AsyncRelayCommand SetAlbumTuningCommand { get; }
+
+    /// <summary>Opções do filtro de afinação: todas, sem afinação e as afinações usadas na biblioteca.</summary>
+    public ObservableCollection<TuningFilterOption> TuningFilterOptions { get; } = [];
+
+    private TuningFilterOption? _selectedTuningFilter;
+
+    /// <summary>Filtro de afinação (Todas as músicas, Álbuns e Artistas; as setlists mostram tudo).</summary>
+    public TuningFilterOption? SelectedTuningFilter
+    {
+        get => _selectedTuningFilter;
+        set
+        {
+            if (value is null || !SetProperty(ref _selectedTuningFilter, value)) return;
+            OnPropertyChanged(nameof(IsTuningFilterActive));
+            ApplyTuningFilter();
+        }
+    }
+
+    public bool IsTuningFilterActive => SelectedTuningFilter is { Kind: not TuningFilterKind.All };
+
+    /// <summary>O filtro aparece fora das setlists (lá a ordem é arrastável e tudo fica visível).</summary>
+    public bool IsTuningFilterVisible => NavigationMode != LibraryNavigationMode.Setlist;
+
     /// <summary>Botão direito na setlist: as backings dela começam em Backing / Original.</summary>
     public AsyncRelayCommand SetSetlistStartOnBackingCommand { get; }
     public AsyncRelayCommand SetSetlistStartOnOriginalCommand { get; }
@@ -261,6 +291,9 @@ public sealed class LibraryViewModel : ViewModelBase
         // (botão direito), na setlist clicada.
         RenameSetlistCommand = new AsyncRelayCommand(p => RenameSelectedSetlistAsync(p as SetlistItemViewModel), p => p is SetlistItemViewModel || SelectedSetlist is not null);
         DeleteSetlistCommand = new AsyncRelayCommand(p => DeleteSelectedSetlistAsync(p as SetlistItemViewModel), p => p is SetlistItemViewModel || SelectedSetlist is not null);
+        SetTrackTuningCommand = new AsyncRelayCommand(p => SetTrackTuningInteractiveAsync(p as TrackItemViewModel));
+        SetAlbumTuningCommand = new AsyncRelayCommand(p => SetAlbumTuningInteractiveAsync(p as AlbumGroupViewModel ?? SelectedAlbum));
+        RebuildTuningFilterOptions();
         SetSetlistStartOnBackingCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Backing));
         SetSetlistStartOnOriginalCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Original));
         MoveTrackUpInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, -1));
@@ -905,6 +938,7 @@ public sealed class LibraryViewModel : ViewModelBase
         foreach (var id in _albumArtByTrack.Keys.Where(id => _allTracks.All(t => t.Id != id)).ToList())
             _albumArtByTrack.Remove(id);
 
+        RebuildTuningFilterOptions();
         RebuildArtistGroups();
         RebuildAlbums();
         await ReloadSetlistsAsync(selectSetlistId: SelectedSetlist?.Id);
@@ -926,8 +960,8 @@ public sealed class LibraryViewModel : ViewModelBase
     {
         var openAlbum = SelectedAlbum;
         Albums.Clear();
-        foreach (var group in LibraryOrganizer.GroupByAlbum(_allTracks))
-            Albums.Add(new AlbumGroupViewModel(group));
+        foreach (var group in LibraryOrganizer.GroupByAlbum(FilteredTracks()))
+            Albums.Add(new AlbumGroupViewModel(group) { TuningSummary = AlbumTuningSummary(group) });
 
         // Mantém aberto o mesmo álbum após recarregar (ex.: após remover uma faixa dele).
         if (openAlbum is not null)
@@ -942,11 +976,14 @@ public sealed class LibraryViewModel : ViewModelBase
 
     private void RebuildArtistGroups()
     {
-        var grouped = LibraryOrganizer.GroupByArtistAndAlbum(_allTracks);
+        var grouped = LibraryOrganizer.GroupByArtistAndAlbum(FilteredTracks());
         ArtistGroups.Clear();
         foreach (var group in grouped)
         {
-            ArtistGroups.Add(new ArtistGroupViewModel(group));
+            var artist = new ArtistGroupViewModel(group);
+            foreach (var (album, albumGroup) in artist.Albums.Zip(group.Albums))
+                album.TuningSummary = AlbumTuningSummary(albumGroup);
+            ArtistGroups.Add(artist);
         }
         ApplyKnownAlbumArt();
     }
@@ -954,11 +991,126 @@ public sealed class LibraryViewModel : ViewModelBase
     private void RefreshDisplayedAllTracks()
     {
         DisplayedTracks.Clear();
-        foreach (var track in _allTracks)
+        foreach (var track in FilteredTracks())
         {
             DisplayedTracks.Add(CreateTrackItem(track));
         }
     }
+
+    #region Afinação
+
+    /// <summary>Músicas que passam no filtro de afinação.</summary>
+    private IEnumerable<Track> FilteredTracks()
+    {
+        var filter = SelectedTuningFilter;
+        return filter?.Kind switch
+        {
+            TuningFilterKind.None => _allTracks.Where(t => t.Tuning is null),
+            TuningFilterKind.Tuning => _allTracks.Where(t => GuitarTuning.AreSame(t.Tuning, filter.Tuning)),
+            _ => _allTracks
+        };
+    }
+
+    /// <summary>Todas as músicas do álbum na biblioteca (não só as visíveis pelo filtro).</summary>
+    private List<Track> AllTracksOfAlbum(string album, string artist) => _allTracks
+        .Where(t => string.Equals(t.Album, album, StringComparison.CurrentCultureIgnoreCase)
+                 && string.Equals(t.Artist, artist, StringComparison.CurrentCultureIgnoreCase))
+        .ToList();
+
+    private TuningSummary AlbumTuningSummary(AlbumGroup group) =>
+        GuitarTuning.Summarize(AllTracksOfAlbum(group.Album, group.Artist).Select(t => t.Tuning));
+
+    /// <summary>Monta o filtro: Todas, Sem afinação e as afinações usadas (comuns primeiro).</summary>
+    private void RebuildTuningFilterOptions()
+    {
+        var previous = SelectedTuningFilter;
+        TuningFilterOptions.Clear();
+        TuningFilterOptions.Add(new TuningFilterOption(TuningFilterKind.All, null, Loc.T("Tuning_FilterAll")));
+        TuningFilterOptions.Add(new TuningFilterOption(TuningFilterKind.None, null, Loc.T("Tuning_FilterNone")));
+        foreach (var tuning in GuitarTuning.SortForDisplay(_allTracks.Select(t => t.Tuning).OfType<string>()))
+            TuningFilterOptions.Add(new TuningFilterOption(TuningFilterKind.Tuning, tuning, tuning));
+
+        // Mantém o filtro escolhido se ele ainda existir; senão, volta para "Todas".
+        var keep = previous is null ? null : TuningFilterOptions.FirstOrDefault(o => o.Matches(previous));
+        _selectedTuningFilter = keep ?? TuningFilterOptions[0];
+        OnPropertyChanged(nameof(SelectedTuningFilter));
+        OnPropertyChanged(nameof(IsTuningFilterActive));
+    }
+
+    private void ApplyTuningFilter()
+    {
+        RebuildArtistGroups();
+        RebuildAlbums();
+        if (NavigationMode == LibraryNavigationMode.AllTracks)
+            RefreshDisplayedAllTracks();
+        ApplyBackingBadges();
+    }
+
+    /// <summary>Sugestões do diálogo: as afinações personalizadas já usadas na biblioteca (as prontas vêm de <see cref="GuitarTuning.Groups"/>).</summary>
+    private IReadOnlyList<string> TuningSuggestions() =>
+        GuitarTuning.SortForDisplay(_allTracks.Select(t => t.Tuning).OfType<string>().Where(t => !GuitarTuning.IsPreset(t)));
+
+    public async Task SetTrackTuningInteractiveAsync(TrackItemViewModel? trackItem)
+    {
+        if (trackItem is null)
+            return;
+
+        var choice = _interactionService.PromptForTuning(
+            Loc.T("Dlg_TuningTitle", trackItem.Title), Loc.T("Dlg_TuningPrompt"), trackItem.Tuning, TuningSuggestions());
+        if (choice is null)
+            return;
+
+        await SetTuningAsync([trackItem.Id], choice.Tuning, trackItem.Title);
+    }
+
+    public async Task SetAlbumTuningInteractiveAsync(AlbumGroupViewModel? album)
+    {
+        if (album is null)
+            return;
+
+        var tracks = AllTracksOfAlbum(album.Album, album.Artist);
+        if (tracks.Count == 0)
+            return;
+
+        var summary = GuitarTuning.Summarize(tracks.Select(t => t.Tuning));
+        var choice = _interactionService.PromptForTuning(
+            Loc.T("Dlg_TuningTitle", album.Album),
+            Loc.T("Dlg_AlbumTuningPrompt", tracks.Count),
+            summary.Kind == TuningSummaryKind.Single ? summary.Tuning : null,
+            TuningSuggestions());
+        if (choice is null)
+            return;
+
+        await SetTuningAsync(tracks.Select(t => t.Id).ToList(), choice.Tuning, album.Album);
+    }
+
+    /// <summary>Grava a afinação (null = sem afinação), recarrega a biblioteca e avisa o player.</summary>
+    public async Task SetTuningAsync(IReadOnlyCollection<Guid> trackIds, string? tuning, string subject)
+    {
+        string? normalized;
+        try
+        {
+            normalized = GuitarTuning.Normalize(tuning);
+        }
+        catch (ArgumentException ex)
+        {
+            StatusMessage = ex.Message;
+            _interactionService.ShowError(Loc.T("Tuning_Label"), Loc.T("Err_TuningTooLong", GuitarTuning.MaxLength));
+            return;
+        }
+
+        await _trackRepository.SetTuningAsync(trackIds, normalized);
+        await ReloadDataInternalAsync();
+
+        foreach (var track in _allTracks.Where(t => trackIds.Contains(t.Id)))
+            PlayerViewModel.ApplyTrackUpdate(track);
+
+        StatusMessage = normalized is null
+            ? Loc.T("Status_TuningCleared", subject)
+            : Loc.T("Status_TuningSet", subject, normalized);
+    }
+
+    #endregion
 
     private async Task ReloadSetlistsAsync(Guid? selectSetlistId = null)
     {

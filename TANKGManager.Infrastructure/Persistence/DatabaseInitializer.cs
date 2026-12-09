@@ -115,6 +115,14 @@ public sealed class DatabaseInitializer
 
             ALTER TABLE Setlists
                 ADD COLUMN BackingStartMode INTEGER NULL CHECK (BackingStartMode IS NULL OR BackingStartMode IN (0, 1));
+            """),
+
+        // v5: afinação da guitarra por música (texto livre, opcional; ex.: "Drop D").
+        (5, """
+            ALTER TABLE Tracks
+                ADD COLUMN Tuning TEXT NULL CHECK (Tuning IS NULL OR length(Tuning) BETWEEN 1 AND 40);
+
+            CREATE INDEX IF NOT EXISTS IX_Tracks_Tuning ON Tracks (Tuning COLLATE NOCASE);
             """)
     ];
 

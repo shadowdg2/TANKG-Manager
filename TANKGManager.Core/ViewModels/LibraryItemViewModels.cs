@@ -64,6 +64,10 @@ public sealed class TrackItemViewModel : ViewModelBase
 
     public string BackingToolTip => IsBackingOffline ? Loc.T("Tip_BackingBadgeOffline") : Loc.T("Tip_BackingBadge");
 
+    /// <summary>Afinação da guitarra (selo na linha); null = não definida.</summary>
+    public string? Tuning => Track.Tuning;
+    public bool HasTuning => Track.Tuning is not null;
+
     /// <summary>Atualiza o selo "BT" a partir da backing da música (null = sem backing).</summary>
     public void ApplyBacking(BackingTrack? backing)
     {
@@ -128,7 +132,34 @@ public sealed class AlbumGroupViewModel : ViewModelBase
         Artist = group.Artist;
         Tracks = new ObservableCollection<TrackItemViewModel>(
             group.Tracks.Select(t => new TrackItemViewModel(t)));
+        _tuningSummary = GuitarTuning.Summarize(group.Tracks.Select(t => t.Tuning));
     }
+
+    private TuningSummary _tuningSummary;
+
+    /// <summary>
+    /// Afinação do álbum, calculada a partir de TODAS as músicas dele (mesmo com filtro ativo):
+    /// uma só, "Variável" ou nenhuma.
+    /// </summary>
+    public TuningSummary TuningSummary
+    {
+        get => _tuningSummary;
+        set
+        {
+            if (!SetProperty(ref _tuningSummary, value)) return;
+            OnPropertyChanged(nameof(TuningDisplay));
+            OnPropertyChanged(nameof(HasTuningDisplay));
+        }
+    }
+
+    public string TuningDisplay => TuningSummary.Kind switch
+    {
+        TuningSummaryKind.Single => TuningSummary.Tuning!,
+        TuningSummaryKind.Variable => Loc.T("Tuning_Variable"),
+        _ => string.Empty
+    };
+
+    public bool HasTuningDisplay => TuningSummary.Kind != TuningSummaryKind.None;
 
     /// <summary>Aplica a capa conhecida de uma faixa a este álbum (se a faixa pertencer a ele).</summary>
     public void ApplyAlbumArt(Guid trackId, string? path)
@@ -206,4 +237,18 @@ public sealed class SetlistItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(StartsOnBacking));
         OnPropertyChanged(nameof(StartsOnOriginal));
     }
+}
+
+public enum TuningFilterKind
+{
+    All = 0,
+    None = 1,
+    Tuning = 2
+}
+
+/// <summary>Opção do filtro de afinação da biblioteca.</summary>
+public sealed record TuningFilterOption(TuningFilterKind Kind, string? Tuning, string DisplayName)
+{
+    public bool Matches(TuningFilterOption other) =>
+        Kind == other.Kind && (Kind != TuningFilterKind.Tuning || GuitarTuning.AreSame(Tuning, other.Tuning));
 }

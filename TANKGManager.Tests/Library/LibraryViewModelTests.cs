@@ -1,3 +1,4 @@
+using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.ViewModels;
@@ -33,6 +34,8 @@ public sealed class LibraryViewModelTests : IDisposable
         public BackingTrackAction NextBackingAction { get; set; } = BackingTrackAction.Cancel;
         public List<(string Title, string Message)> Errors { get; } = [];
         public List<(string FileName, bool IsOffline)> BackingQuestions { get; } = [];
+        public TuningChoice? NextTuning { get; set; }
+        public List<(string? Current, IReadOnlyList<string> Suggestions)> TuningQuestions { get; } = [];
 
         public IReadOnlyList<string> PickAudioFilesToImport() =>
             NextImportPaths ?? (NextImportPath is null ? [] : [NextImportPath]);
@@ -44,6 +47,11 @@ public sealed class LibraryViewModelTests : IDisposable
             return NextBackingAction;
         }
         public string? PromptForText(string title, string message, string initialValue = "") => NextPromptText;
+        public TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions)
+        {
+            TuningQuestions.Add((currentTuning, suggestions));
+            return NextTuning;
+        }
         public SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle) =>
             SetlistPicker?.Invoke(setlists) ?? setlists.FirstOrDefault();
         public bool Confirm(string title, string message) => ConfirmResult;
@@ -130,6 +138,99 @@ public sealed class LibraryViewModelTests : IDisposable
             // Excluir Setlist
             await vm.DeleteSetlistAsync(vm.Setlists[0].Id);
             Assert.Empty(vm.Setlists);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Tuning_PerSongAndPerAlbum_ShowsVariableAndFilters()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var setlistRepo = new SqliteSetlistRepository(db.ConnectionFactory);
+            var hasher = new Sha256FileHasher();
+            var interaction = new FakeUserInteractionService();
+            var engine = new Moq.Mock<IAudioEngine>();
+            var player = new PlayerViewModel(engine.Object);
+            var vm = new LibraryViewModel(trackRepo, setlistRepo,
+                new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), hasher),
+                new LibraryIntegrityService(trackRepo, hasher), interaction, player);
+            await vm.LoadAsync();
+
+            // Três músicas do mesmo álbum (WAV sem tags: artista/álbum "desconhecidos").
+            var paths = new[] { "A", "B", "C" }.Select((n, i) =>
+            {
+                var p = Path.Combine(_tempDir, n + ".wav");
+                TestWavGenerator.CreateSilentWav(p, 300 + i * 100);
+                return p;
+            }).ToList();
+            interaction.NextImportPaths = paths;
+            await vm.ImportTrackAsync();
+            Assert.Equal(3, vm.DisplayedTracks.Count);
+            var album = Assert.Single(vm.Albums);
+            Assert.False(album.HasTuningDisplay);
+
+            // Filtro começa em "Todas", com "Sem afinação" e nenhuma afinação usada ainda.
+            Assert.Equal([TuningFilterKind.All, TuningFilterKind.None], vm.TuningFilterOptions.Select(o => o.Kind));
+
+            // Música tocando recebe a afinação nova sem recarregar o áudio.
+            var a = vm.DisplayedTracks.Single(t => t.Title == "A");
+            await player.PlayTrackAsync(a.Track);
+
+            // Álbum inteiro em Drop D.
+            interaction.NextTuning = new TuningChoice("drop d");
+            await vm.SetAlbumTuningInteractiveAsync(vm.Albums[0]);
+            Assert.Empty(interaction.TuningQuestions[0].Suggestions); // ainda nenhuma personalizada usada
+            Assert.All(vm.DisplayedTracks, t => Assert.Equal("Drop D", t.Tuning)); // nome padronizado
+            Assert.Equal("Drop D", vm.Albums[0].TuningDisplay);
+            Assert.Equal("Drop D", player.Tuning);
+
+            // Uma música em outra afinação: o álbum vira "Variável".
+            interaction.NextTuning = new TuningChoice("Eb Standard");
+            await vm.SetTrackTuningInteractiveAsync(vm.DisplayedTracks.Single(t => t.Title == "B"));
+            Assert.Equal(TuningSummaryKind.Variable, vm.Albums[0].TuningSummary.Kind);
+            Assert.Equal(Loc.T("Tuning_Variable"), vm.Albums[0].TuningDisplay);
+            Assert.Equal(Loc.T("Tuning_Variable"), vm.ArtistGroups[0].Albums[0].TuningDisplay);
+
+            // Ao reabrir o diálogo do álbum "Variável", o campo vem vazio.
+            interaction.NextTuning = null; // cancelar não muda nada
+            await vm.SetAlbumTuningInteractiveAsync(vm.Albums[0]);
+            Assert.Null(interaction.TuningQuestions[^1].Current);
+            Assert.Equal(Loc.T("Tuning_Variable"), vm.Albums[0].TuningDisplay);
+
+            // Filtro: as afinações usadas aparecem (comuns na ordem da lista).
+            Assert.Equal(["Eb Standard", "Drop D"], vm.TuningFilterOptions.Where(o => o.Kind == TuningFilterKind.Tuning).Select(o => o.DisplayName));
+            vm.SelectedTuningFilter = vm.TuningFilterOptions.Single(o => o.Tuning == "Drop D");
+            Assert.Equal(["A", "C"], vm.DisplayedTracks.Select(t => t.Title).OrderBy(t => t));
+            Assert.Equal(2, vm.Albums[0].Tracks.Count);
+            Assert.Equal(Loc.T("Tuning_Variable"), vm.Albums[0].TuningDisplay); // o resumo considera o álbum todo
+            Assert.True(vm.IsTuningFilterActive);
+
+            // "Sem afinação" na música C: some do filtro Drop D.
+            interaction.NextTuning = new TuningChoice(null);
+            await vm.SetTrackTuningInteractiveAsync(vm.DisplayedTracks.Single(t => t.Title == "C"));
+            Assert.Equal(["A"], vm.DisplayedTracks.Select(t => t.Title));
+            Assert.Null((await trackRepo.GetByFilePathAsync(paths[2]))!.Tuning);
+
+            vm.SelectedTuningFilter = vm.TuningFilterOptions.Single(o => o.Kind == TuningFilterKind.None);
+            Assert.Equal(["C"], vm.DisplayedTracks.Select(t => t.Title));
+
+            // Afinação longa demais: erro, nada muda.
+            interaction.NextTuning = new TuningChoice(new string('x', 41));
+            await vm.SetTrackTuningInteractiveAsync(vm.DisplayedTracks[0]);
+            Assert.Single(interaction.Errors);
+            Assert.Null((await trackRepo.GetByFilePathAsync(paths[2]))!.Tuning);
+
+            // Na setlist o filtro some (todas as músicas ficam visíveis para reordenar).
+            await vm.CreateSetlistByNameAsync("Show");
+            vm.SelectedSetlist = vm.Setlists[0];
+            Assert.False(vm.IsTuningFilterVisible);
         }
         finally
         {

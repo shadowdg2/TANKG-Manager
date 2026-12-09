@@ -18,6 +18,9 @@ public sealed class Track
     public bool IsOffline { get; }
     public DateTimeOffset AddedAt { get; }
 
+    /// <summary>Afinação da guitarra (ex.: "Drop D"); null = não definida.</summary>
+    public string? Tuning { get; }
+
     public Track(
         Guid id,
         string filePath,
@@ -28,7 +31,8 @@ public sealed class Track
         int? trackNumber,
         long durationMs,
         bool isOffline,
-        DateTimeOffset addedAt)
+        DateTimeOffset addedAt,
+        string? tuning = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id da música não pode ser vazio.", nameof(id));
@@ -53,5 +57,9 @@ public sealed class Track
         DurationMs = durationMs;
         IsOffline = isOffline;
         AddedAt = addedAt;
+        Tuning = GuitarTuning.Normalize(tuning);
     }
+
+    public Track WithTuning(string? tuning) =>
+        new(Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, tuning);
 }

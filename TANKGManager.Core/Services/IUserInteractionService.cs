@@ -2,6 +2,9 @@ using TANKGManager.Core.ViewModels;
 
 namespace TANKGManager.Core.Services;
 
+/// <summary>Resposta do diálogo de afinação. Tuning null = sem afinação.</summary>
+public sealed record TuningChoice(string? Tuning);
+
 /// <summary>
 /// Abstração para interações com o usuário (diálogos de arquivo, confirmações e entrada de texto).
 /// </summary>
@@ -19,6 +22,13 @@ public interface IUserInteractionService
 
     /// <summary>Música que já tem backing: trocar o arquivo, remover o vínculo ou cancelar.</summary>
     BackingTrackAction AskBackingTrackAction(string trackTitle, string currentFileName, bool isOffline);
+
+    /// <summary>
+    /// Pergunta a afinação: categorias de <see cref="Models.GuitarTuning.Groups"/> ou nome livre;
+    /// <paramref name="suggestions"/> = afinações personalizadas já usadas. null = cancelou;
+    /// <see cref="TuningChoice.Tuning"/> null = "sem afinação".
+    /// </summary>
+    TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions);
     string? PromptForText(string title, string message, string initialValue = "");
     SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle);
     bool Confirm(string title, string message);

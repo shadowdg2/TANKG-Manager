@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using TANKGManager.Core.Models;
 using TANKGManager.Core.Services;
 using TANKGManager.Core.Utils;
 using TANKGManager.Core.ViewModels;
@@ -110,6 +111,158 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         dialog.ShowDialog();
         return result;
     }
+
+    public TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions)
+    {
+        var dialog = CreateDarkDialog(title, minWidth: 440);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(message));
+
+        // Primeiro a categoria, depois a afinação: listas curtas em vez de uma lista enorme.
+        // Só caixas de seleção comuns (a caixa editável não mostra o texto no tema escuro).
+        var categories = GuitarTuning.Groups
+            .Select(g => new TuningCategoryOption(g, Loc.T(g.NameKey)))
+            .Append(new TuningCategoryOption(null, Loc.T("Tuning_GroupCustom")))
+            .ToList();
+
+        var categoryCombo = new ComboBox
+        {
+            ItemsSource = categories,
+            DisplayMemberPath = nameof(TuningCategoryOption.Name),
+            Width = 240,
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+
+        var tuningCombo = new ComboBox
+        {
+            Width = 240,
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+
+        // Personalizada: nome livre (aparece ao lado do título da música) e as já usadas.
+        var customBox = new TextBox
+        {
+            Width = 240,
+            Height = FieldHeight,
+            Padding = new Thickness(8, 0, 8, 0),
+            FontSize = DialogFontSize,
+            MaxLength = GuitarTuning.MaxLength,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        var usedCustom = suggestions.Where(t => !GuitarTuning.IsPreset(t)).ToList();
+        var usedCombo = new ComboBox
+        {
+            ItemsSource = usedCustom,
+            Width = 240,
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 10, 0, 0),
+            ToolTip = Loc.T("Tip_TuningUsedCustom"),
+            Visibility = usedCustom.Count > 0 ? Visibility.Visible : Visibility.Collapsed
+        };
+        usedCombo.SelectionChanged += (_, _) =>
+        {
+            if (usedCombo.SelectedItem is string used) customBox.Text = used;
+        };
+        var customPanel = new StackPanel();
+        customPanel.Children.Add(customBox);
+        customPanel.Children.Add(usedCombo);
+
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        AddLabeledField(grid, 0, Loc.T("Tuning_CategoryField"), categoryCombo);
+        AddLabeledField(grid, 1, Loc.T("Tuning_Label"), tuningCombo);
+        var customLabelRow = 2;
+        AddLabeledField(grid, customLabelRow, Loc.T("Tuning_CustomField"), customPanel);
+        root.Children.Add(grid);
+
+        void ShowCategory()
+        {
+            var category = categoryCombo.SelectedItem as TuningCategoryOption;
+            var isCustom = category?.Group is null;
+            tuningCombo.ItemsSource = category?.Group?.Tunings;
+            foreach (UIElement child in grid.Children)
+            {
+                var row = Grid.GetRow(child);
+                if (row == 1) child.Visibility = isCustom ? Visibility.Collapsed : Visibility.Visible;
+                if (row == customLabelRow) child.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        categoryCombo.SelectionChanged += (_, _) => ShowCategory();
+
+        // Abre na categoria da afinação atual (e já selecionada).
+        var currentGroup = GuitarTuning.FindGroup(currentTuning);
+        if (currentGroup is not null)
+        {
+            categoryCombo.SelectedItem = categories.First(c => c.Group == currentGroup);
+            tuningCombo.SelectedItem = GuitarTuning.Normalize(currentTuning);
+        }
+        else if (!string.IsNullOrWhiteSpace(currentTuning))
+        {
+            categoryCombo.SelectedItem = categories[^1];
+            customBox.Text = currentTuning;
+        }
+        else
+        {
+            categoryCombo.SelectedIndex = 0;
+        }
+        ShowCategory();
+
+        TuningChoice? result = null;
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 20, 0, 0)
+        };
+
+        var cancelBtn = CreateDialogButton(Loc.T("Common_Cancel"), isPrimary: false);
+        cancelBtn.IsCancel = true;
+        cancelBtn.Click += (_, _) => dialog.Close();
+
+        var clearBtn = CreateDialogButton(Loc.T("Dlg_TuningClear"), isPrimary: false);
+        clearBtn.Margin = new Thickness(8, 0, 0, 0);
+        clearBtn.Click += (_, _) =>
+        {
+            result = new TuningChoice(null);
+            dialog.Close();
+        };
+
+        var okBtn = CreateDialogButton(Loc.T("Common_Confirm"), isPrimary: true);
+        okBtn.IsDefault = true;
+        okBtn.Margin = new Thickness(8, 0, 0, 0);
+        okBtn.Click += (_, _) =>
+        {
+            var isCustom = (categoryCombo.SelectedItem as TuningCategoryOption)?.Group is null;
+            var chosen = isCustom ? customBox.Text : tuningCombo.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(chosen)) return; // nada escolhido: use "Sem afinação"
+            result = new TuningChoice(chosen);
+            dialog.Close();
+        };
+
+        buttons.Children.Add(cancelBtn);
+        buttons.Children.Add(clearBtn);
+        buttons.Children.Add(okBtn);
+        root.Children.Add(buttons);
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => categoryCombo.Focus();
+        dialog.ShowDialog();
+        return result;
+    }
+
+    private sealed record TuningCategoryOption(TuningGroup? Group, string Name);
 
     public string? PromptForText(string title, string message, string initialValue = "")
     {

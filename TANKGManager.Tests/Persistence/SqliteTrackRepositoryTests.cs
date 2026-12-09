@@ -131,4 +131,30 @@ public sealed class SqliteTrackRepositoryTests : IClassFixture<TempSqliteDatabas
         Assert.Throws<ArgumentOutOfRangeException>(() => new Track(Guid.NewGuid(), "a.mp3", "h", "T", "A", "Al", 0, 1000, false, DateTimeOffset.UtcNow));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Track(Guid.NewGuid(), "a.mp3", "h", "T", "A", "Al", 1, -1, false, DateTimeOffset.UtcNow));
     }
+
+    [Fact]
+    public async Task Tuning_RoundTrips_UpdatesAndSetsForSeveralTracks()
+    {
+        var repo = new SqliteTrackRepository(_db.ConnectionFactory);
+        var a = await repo.AddAsync(CreateSampleTrack().WithTuning("Drop D"));
+        var b = await repo.AddAsync(CreateSampleTrack());
+        var c = await repo.AddAsync(CreateSampleTrack());
+
+        Assert.Equal("Drop D", (await repo.GetByIdAsync(a.Id))!.Tuning);
+        Assert.Null((await repo.GetByIdAsync(b.Id))!.Tuning);
+
+        // UpdateAsync grava a afinação junto com o resto.
+        await repo.UpdateAsync((await repo.GetByIdAsync(b.Id))!.WithTuning("E Standard"));
+        Assert.Equal("E Standard", (await repo.GetByIdAsync(b.Id))!.Tuning);
+
+        // Várias de uma vez (álbum); id inexistente é ignorado.
+        await repo.SetTuningAsync([a.Id, c.Id, Guid.NewGuid()], "drop c#");
+        Assert.Equal("Drop C#", (await repo.GetByIdAsync(a.Id))!.Tuning);
+        Assert.Equal("Drop C#", (await repo.GetByIdAsync(c.Id))!.Tuning);
+        Assert.Equal("E Standard", (await repo.GetByIdAsync(b.Id))!.Tuning);
+
+        await repo.SetTuningAsync([a.Id], null);
+        Assert.Null((await repo.GetByIdAsync(a.Id))!.Tuning);
+        await repo.SetTuningAsync([], "Drop D"); // nada a fazer
+    }
 }
