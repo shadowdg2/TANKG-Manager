@@ -98,6 +98,22 @@ public partial class App : Application
             };
             settingsViewModel.SettingsApplied += (_, s) => libraryViewModel.DefaultBackingMode = s.BackingStartMode;
 
+            // Zoom da grade de álbuns: lido ao abrir; gravado quando o slider para de mexer
+            // (espera curta para não gravar o arquivo a cada passo do arraste).
+            libraryViewModel.LoadAlbumZoom(savedSettings.AlbumZoom);
+            CancellationTokenSource? albumZoomSave = null;
+            libraryViewModel.AlbumZoomChanged += async (_, zoom) =>
+            {
+                albumZoomSave?.Cancel();
+                var cts = albumZoomSave = new CancellationTokenSource();
+                try
+                {
+                    await Task.Delay(400, cts.Token);
+                    await settingsRepository.UpdateAsync(s => s with { AlbumZoom = zoom });
+                }
+                catch (Exception) { /* cancelado por um passo seguinte, ou preferência não crítica */ }
+            };
+
             var mainWindow = new MainWindow
             {
                 DataContext = libraryViewModel,

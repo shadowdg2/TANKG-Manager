@@ -14,13 +14,15 @@ namespace TANKGManager.Core.Models;
 /// Como começam as músicas com backing track (biblioteca e setlists) quando o usuário ainda não
 /// escolheu Original/Backing naquela música.
 /// </param>
+/// <param name="AlbumZoom">Zoom das capas na página de Álbuns (slider; 1 = tamanho original).</param>
 public sealed record AppSettings(
     string AccentColorHex,
     double Volume = 1.0,
     string? MidiDeviceName = null,
     bool ExclusiveMode = false,
     string? Language = null,
-    AudioSourceMode BackingStartMode = AudioSourceMode.Backing)
+    AudioSourceMode BackingStartMode = AudioSourceMode.Backing,
+    double AlbumZoom = AlbumGridLayout.DefaultZoom)
 {
     public static AppSettings Default { get; } = new(ColorMath.DefaultAccentHex);
 }

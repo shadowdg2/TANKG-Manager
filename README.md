@@ -64,6 +64,7 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ### 2. Browse the library
 - Use the sidebar to see **All Songs**, **Albums** (with cover art) and **Artists**.
+- On the album grid, the **Zoom** slider in the header changes the cover size: to the left, more albums fit on the screen; to the right, bigger covers (100% is the default size). The choice is saved.
 - Click the ▶ button on a row (or right-click → Play) to play a song.
 
 ### 3. Setlists

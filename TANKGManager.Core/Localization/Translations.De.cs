@@ -281,6 +281,8 @@ internal static partial class Translations
         ["Tuning_FilterAll"] = "Alle Stimmungen",
         ["Tuning_FilterNone"] = "Keine Stimmung",
         ["Tip_TuningFilter"] = "Nur Titel in dieser Stimmung anzeigen",
+        ["Label_AlbumZoom"] = "Zoom",
+        ["Tip_AlbumZoom"] = "Covergröße: links mehr Alben auf gleichem Raum, rechts größere Cover",
         ["Tip_TuningBadge"] = "Gitarrenstimmung",
         ["Status_TuningSet"] = "{0}: Stimmung {1}.",
         ["Status_TuningCleared"] = "{0}: Stimmung entfernt.",

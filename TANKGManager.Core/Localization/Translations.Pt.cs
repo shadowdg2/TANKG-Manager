@@ -296,6 +296,8 @@ internal static partial class Translations
         ["Tuning_FilterAll"] = "Todas as afinações",
         ["Tuning_FilterNone"] = "Sem afinação",
         ["Tip_TuningFilter"] = "Mostrar só as músicas nesta afinação",
+        ["Label_AlbumZoom"] = "Zoom",
+        ["Tip_AlbumZoom"] = "Tamanho das capas: à esquerda, mais álbuns no mesmo espaço; à direita, capas maiores",
         ["Tip_TuningBadge"] = "Afinação da guitarra",
         ["Status_TuningSet"] = "{0}: afinação {1}.",
         ["Status_TuningCleared"] = "{0}: afinação removida.",

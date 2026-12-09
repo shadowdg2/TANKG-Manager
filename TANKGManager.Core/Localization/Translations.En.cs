@@ -281,6 +281,8 @@ internal static partial class Translations
         ["Tuning_FilterAll"] = "All tunings",
         ["Tuning_FilterNone"] = "No tuning",
         ["Tip_TuningFilter"] = "Show only songs in this tuning",
+        ["Label_AlbumZoom"] = "Zoom",
+        ["Tip_AlbumZoom"] = "Cover size: left shows more albums in the same space, right shows bigger covers",
         ["Tip_TuningBadge"] = "Guitar tuning",
         ["Status_TuningSet"] = "{0}: tuning {1}.",
         ["Status_TuningCleared"] = "{0}: tuning removed.",

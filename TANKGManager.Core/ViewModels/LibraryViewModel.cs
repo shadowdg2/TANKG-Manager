@@ -210,6 +210,46 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Botão direito na setlist → "Mapa de presets...": escolha opcional de um mapa pelo nome.</summary>
     public AsyncRelayCommand SetSetlistPresetMapCommand { get; }
 
+    private double _albumZoom = AlbumGridLayout.DefaultZoom;
+
+    /// <summary>Limites do slider de zoom da página de Álbuns.</summary>
+    public double AlbumZoomMinimum => AlbumGridLayout.MinZoom;
+    public double AlbumZoomMaximum => AlbumGridLayout.MaxZoom;
+
+    /// <summary>
+    /// Zoom da grade de álbuns (slider; 1 = tamanho original), salvo nas configurações. Ao mudar,
+    /// a grade usa as medidas de <see cref="AlbumLayout"/> e <see cref="AlbumZoomChanged"/> avisa quem grava.
+    /// </summary>
+    public double AlbumZoom
+    {
+        get => _albumZoom;
+        set
+        {
+            if (!SetAlbumZoomCore(value)) return;
+            AlbumZoomChanged?.Invoke(this, _albumZoom);
+        }
+    }
+
+    /// <summary>Zoom em porcentagem para a dica do slider (ex.: "80%").</summary>
+    public string AlbumZoomDisplay => $"{Math.Round(AlbumZoom * 100):0}%";
+
+    /// <summary>Medidas dos cartões da grade de álbuns no zoom atual.</summary>
+    public AlbumGridLayout AlbumLayout => AlbumGridLayout.ForZoom(AlbumZoom);
+
+    /// <summary>O usuário mexeu no slider de zoom (para gravar nas configurações).</summary>
+    public event EventHandler<double>? AlbumZoomChanged;
+
+    /// <summary>Define o zoom sem disparar <see cref="AlbumZoomChanged"/> (valor lido das configurações ao abrir).</summary>
+    public void LoadAlbumZoom(double zoom) => SetAlbumZoomCore(zoom);
+
+    private bool SetAlbumZoomCore(double zoom)
+    {
+        if (!SetProperty(ref _albumZoom, AlbumGridLayout.ClampZoom(zoom), nameof(AlbumZoom))) return false;
+        OnPropertyChanged(nameof(AlbumLayout));
+        OnPropertyChanged(nameof(AlbumZoomDisplay));
+        return true;
+    }
+
     private AudioSourceMode _defaultBackingMode = AudioSourceMode.Backing;
     private Guid? _playingSetlistId;
 

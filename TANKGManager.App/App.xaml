@@ -14,6 +14,7 @@
         
         <local:BoolToTextConverter x:Key="BoolToTextConverter" />
         <local:SyncModeNameConverter x:Key="SyncModeName" />
+        <local:SpacingToMarginConverter x:Key="SpacingToMargin" />
 
         <!-- ============ Tema escuro para campos de entrada (preto + texto branco) ============ -->
         <SolidColorBrush x:Key="InputBackgroundBrush" Color="#000000" />

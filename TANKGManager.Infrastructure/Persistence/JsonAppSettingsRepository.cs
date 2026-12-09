@@ -45,7 +45,16 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
 
             var language = Loc.IsSupported(dto.Language) ? dto.Language!.ToLowerInvariant() : null;
 
-            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language);
+            // Como começam as músicas com backing: só valores conhecidos; ausente ou inválido = Backing.
+            var backingStart = dto.BackingStartMode is { } b && !int.TryParse(b, out _)
+                               && Enum.TryParse<AudioSourceMode>(b, ignoreCase: true, out var mode) && Enum.IsDefined(mode)
+                ? mode
+                : AppSettings.Default.BackingStartMode;
+
+            // Zoom dos álbuns: limitado ao intervalo do slider; ausente ou inválido = tamanho original.
+            var albumZoom = dto.AlbumZoom is { } z ? AlbumGridLayout.ClampZoom(z) : AlbumGridLayout.DefaultZoom;
+
+            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language, backingStart, albumZoom);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -95,7 +104,9 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
                 Volume = Math.Round(settings.Volume, 4),
                 MidiDeviceName = settings.MidiDeviceName,
                 ExclusiveMode = settings.ExclusiveMode,
-                Language = settings.Language
+                Language = settings.Language,
+                BackingStartMode = settings.BackingStartMode.ToString(),
+                AlbumZoom = Math.Round(AlbumGridLayout.ClampZoom(settings.AlbumZoom), 3)
             }, Options);
         }
         File.Move(temp, _filePath, overwrite: true);
@@ -108,5 +119,7 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
         public string? MidiDeviceName { get; set; }
         public bool? ExclusiveMode { get; set; }
         public string? Language { get; set; }
+        public string? BackingStartMode { get; set; }
+        public double? AlbumZoom { get; set; }
     }
 }

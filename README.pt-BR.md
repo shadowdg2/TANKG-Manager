@@ -60,6 +60,7 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ### 2. Navegar pela biblioteca
 - Use a barra lateral para ver **Todas as músicas**, **Álbuns** (com capa) e **Artistas**.
+- Na grade de álbuns, o slider **Zoom** no cabeçalho muda o tamanho das capas: para a esquerda, cabem mais álbuns na tela; para a direita, capas maiores (100% é o tamanho padrão). A escolha fica salva.
 - Use o botão ▶ da linha (ou o botão direito → Tocar) para tocar.
 
 ### 3. Setlists

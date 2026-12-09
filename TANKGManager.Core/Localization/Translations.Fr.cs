@@ -281,6 +281,8 @@ internal static partial class Translations
         ["Tuning_FilterAll"] = "Tous les accordages",
         ["Tuning_FilterNone"] = "Aucun accordage",
         ["Tip_TuningFilter"] = "Afficher seulement les titres dans cet accordage",
+        ["Label_AlbumZoom"] = "Zoom",
+        ["Tip_AlbumZoom"] = "Taille des pochettes : à gauche, plus d'albums dans le même espace ; à droite, des pochettes plus grandes",
         ["Tip_TuningBadge"] = "Accordage de la guitare",
         ["Status_TuningSet"] = "{0} : accordage {1}.",
         ["Status_TuningCleared"] = "{0} : accordage supprimé.",

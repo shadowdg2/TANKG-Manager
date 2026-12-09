@@ -589,10 +589,16 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - **8F — tema claro:** opção Escuro / Claro (e talvez "Seguir o Windows") em Configurações, aplicada na hora e salva. **É a maior das três:** hoje há cerca de 150 cores fixas nos XAML (ex.: `#121212`, `#B3B3B3`); antes é preciso transformar essas cores em recursos de tema (`DynamicResource`), como já é feito com a cor de destaque, e então criar a paleta clara. Inclui barras de rolagem, timeline, forma de onda e diálogos. Por isso fica por último: a 8E já cria os estilos de janela e barras usando os recursos de tema.
 - **Ordem sugerida:** 8D (pequena e isolada) → 8E → 8F. As etapas 8B (BPM) e 8C (troca Original ↔ Backing) continuam no escopo, para depois ou quando o usuário pedir.
 
+### 13.7 Etapa 8D — zoom dos álbuns (concluída e validada)
+- **Mudança de escopo pedida pelo usuário:** em vez de três densidades fixas, um **slider de zoom** (60% a 130%, passos de 5%; 100% = visual original) no cabeçalho da grade de álbuns, visível só na grade de capas. A aba Artistas não mudou (é uma lista, não usa a grade).
+- **Implementado:** `AlbumGridLayout.ForZoom` (Core) calcula largura do cartão, margem interna, capa e espaçamento em pixels inteiros, limitando o zoom (`ClampZoom`). `LibraryViewModel.AlbumZoom` / `AlbumLayout` / `AlbumZoomDisplay`; `LoadAlbumZoom` aplica o valor salvo sem regravar. `AppSettings.AlbumZoom` no `settings.json`; o `App.xaml.cs` grava 0,4 s depois que o slider para (sem gravar a cada passo do arraste). XAML: conversor `SpacingToMargin`. Textos `Label_AlbumZoom` / `Tip_AlbumZoom` nos 5 idiomas.
+- **Correção junto:** "Músicas com backing track começam em" (`AppSettings.BackingStartMode`) não era gravada no `settings.json` e voltava para Backing ao reabrir; agora é gravada e lida (ausente/inválida = Backing).
+- Testes: 522 no total.
+
 ### 13.6 Plano de execução das etapas 8B a 8F (ordem: 8D → 8E → 8F → 8B → 8C)
 Cada etapa termina com build/testes limpos, relatório e teste do usuário; commit e documentação só depois.
 
-**8D — densidade dos álbuns**
+**8D — densidade dos álbuns** (concluída como slider de zoom; ver 13.7)
 1. `AppSettings.AlbumDensity` (Confortável / Compacta / Muito compacta), salva com as outras configurações.
 2. ViewModel expõe o tamanho da capa e o espaçamento de cada densidade (regra fora do XAML).
 3. Seletor na página de álbuns (e na aba Artistas, se usar a mesma grade); a grade usa os valores do ViewModel.

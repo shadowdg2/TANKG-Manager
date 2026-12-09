@@ -101,6 +101,67 @@ public sealed class JsonAppSettingsRepositoryTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0.6)]
+    [InlineData(0.85)]
+    [InlineData(1.3)]
+    public async Task SaveThenLoad_RoundTripsAlbumZoom(double zoom)
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6", AlbumZoom: zoom));
+
+        Assert.Equal(zoom, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).AlbumZoom);
+    }
+
+    [Theory]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\" }", 1.0)]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"AlbumZoom\": 0.01 }", 0.6)]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"AlbumZoom\": 40 }", 1.3)]
+    public async Task Load_MissingOrOutOfRangeAlbumZoom_IsDefaultOrClamped(string content, double expected)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        await File.WriteAllTextAsync(FilePath, content);
+
+        var loaded = await new JsonAppSettingsRepository(FilePath).LoadAsync();
+
+        Assert.Equal(expected, loaded.AlbumZoom);
+        Assert.Equal("#8B5CF6", loaded.AccentColorHex);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AlbumZoom_KeepsTheOtherFields()
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#E91E63", Volume: 0.4, Language: "fr", BackingStartMode: AudioSourceMode.Original));
+
+        await repo.UpdateAsync(s => s with { AlbumZoom = 0.7 });
+
+        var loaded = await repo.LoadAsync();
+        Assert.Equal(new AppSettings("#E91E63", 0.4, Language: "fr", BackingStartMode: AudioSourceMode.Original, AlbumZoom: 0.7), loaded);
+    }
+
+    [Fact]
+    public async Task SaveThenLoad_RoundTripsBackingStartMode()
+    {
+        // Correção: a opção "Músicas com backing track começam em" voltava para Backing ao reabrir o app.
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6", BackingStartMode: AudioSourceMode.Original));
+
+        Assert.Equal(AudioSourceMode.Original, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).BackingStartMode);
+    }
+
+    [Theory]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\" }")]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"BackingStartMode\": \"talvez\" }")]
+    [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"BackingStartMode\": \"1\" }")]
+    public async Task Load_MissingOrInvalidBackingStartMode_IsBacking(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        await File.WriteAllTextAsync(FilePath, content);
+
+        Assert.Equal(AudioSourceMode.Backing, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).BackingStartMode);
+    }
+
+    [Theory]
     [InlineData("{ \"AccentColor\": \"#8B5CF6\", \"Language\": \"klingon\" }")]
     [InlineData("{ \"AccentColor\": \"#8B5CF6\" }")]
     public async Task Load_UnknownOrMissingLanguage_MeansSystemLanguage(string content)
