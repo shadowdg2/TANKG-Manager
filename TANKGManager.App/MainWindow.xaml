@@ -15,7 +15,8 @@
         MinWidth="880"
         Background="#121212"
         Foreground="#FFFFFF"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Style="{StaticResource TankWindowStyle}">
     <Window.Resources>
         <!-- Selo discreto "BT": a música tem backing track (vermelho se o arquivo sumiu) -->
         <Style x:Key="BackingBadgeStyle" TargetType="Border">

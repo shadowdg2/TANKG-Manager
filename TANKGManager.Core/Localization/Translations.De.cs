@@ -119,6 +119,13 @@ internal static partial class Translations
         ["Common_Cancel"] = "Abbrechen",
         ["Common_Confirm"] = "Bestätigen",
         ["Common_Add"] = "Hinzufügen",
+        ["Common_Yes"] = "Ja",
+        ["Common_No"] = "Nein",
+        ["Common_Ok"] = "OK",
+        ["Window_Minimize"] = "Minimieren",
+        ["Window_Maximize"] = "Maximieren",
+        ["Window_Restore"] = "Wiederherstellen",
+        ["Window_Close"] = "Schließen",
 
         ["Timeline_Title"] = "Zeitleiste",
         ["Tip_TimelineToggle"] = "Zeitleiste ein- / ausblenden",

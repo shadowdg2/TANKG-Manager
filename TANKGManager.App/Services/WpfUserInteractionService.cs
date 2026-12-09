@@ -352,35 +352,71 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         return dialog.ShowDialog() == true ? chosen : null;
     }
 
-    public bool Confirm(string title, string message)
-    {
-        var result = MessageBox.Show(
-            Application.Current.MainWindow,
-            message,
-            title,
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        return result == MessageBoxResult.Yes;
-    }
+    // Mensagens e confirmações: diálogos no tema do app (no lugar da MessageBox do Windows).
+    public bool Confirm(string title, string message) =>
+        ShowMessageDialog(title, message, Loc.T("Common_Yes"), Loc.T("Common_No"));
 
-    public void ShowInfo(string title, string message)
-    {
-        MessageBox.Show(
-            Application.Current.MainWindow,
-            message,
-            title,
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
+    public void ShowInfo(string title, string message) =>
+        ShowMessageDialog(title, message, Loc.T("Common_Ok"), cancelText: null);
 
-    public void ShowError(string title, string message)
+    public void ShowError(string title, string message) =>
+        ShowMessageDialog(title, message, Loc.T("Common_Ok"), cancelText: null, isWarning: true);
+
+    /// <summary>
+    /// Mensagem com um botão (OK) ou dois (Sim / Não). Enter confirma, Esc cancela.
+    /// Devolve true se o botão principal foi escolhido.
+    /// </summary>
+    private static bool ShowMessageDialog(string title, string message, string confirmText, string? cancelText, bool isWarning = false)
     {
-        MessageBox.Show(
-            Application.Current.MainWindow,
-            message,
-            title,
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
+        var dialog = CreateDarkDialog(title, minWidth: 360);
+        dialog.MaxWidth = 560;
+        var root = CreateRoot();
+
+        var text = CreateMessage(message);
+        if (isWarning)
+        {
+            var row = new DockPanel();
+            var icon = new TextBlock
+            {
+                Text = "⚠", // ⚠
+                FontSize = 20,
+                Foreground = new SolidColorBrush(Color.FromRgb(0xF5, 0xA6, 0x23)),
+                Margin = new Thickness(0, 0, 12, 0),
+                VerticalAlignment = VerticalAlignment.Top
+            };
+            DockPanel.SetDock(icon, Dock.Left);
+            row.Children.Add(icon);
+            row.Children.Add(text);
+            root.Children.Add(row);
+        }
+        else
+        {
+            root.Children.Add(text);
+        }
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 20, 0, 0)
+        };
+        if (cancelText is not null)
+        {
+            var cancelBtn = CreateDialogButton(cancelText, isPrimary: false);
+            cancelBtn.IsCancel = true;
+            cancelBtn.Margin = new Thickness(0, 0, 8, 0);
+            buttons.Children.Add(cancelBtn);
+        }
+        var okBtn = CreateDialogButton(confirmText, isPrimary: true);
+        okBtn.IsDefault = true;
+        if (cancelText is null) okBtn.IsCancel = true; // só OK: Esc também fecha
+        okBtn.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(okBtn);
+        root.Children.Add(buttons);
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => okBtn.Focus();
+        return dialog.ShowDialog() == true;
     }
 
     public (int Bank, int Position)? PromptForBankAndPosition(string title, string message, int initialBank = 1, int initialPosition = 1)
@@ -522,7 +558,7 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     private static Window CreateDarkDialog(string title, double minWidth)
     {
-        return new Window
+        var dialog = new Window
         {
             Title = title,
             MinWidth = minWidth,
@@ -534,6 +570,8 @@ public sealed class WpfUserInteractionService : IUserInteractionService
             Background = new SolidColorBrush(Color.FromRgb(24, 24, 24)),
             Foreground = Brushes.White
         };
+        dialog.SetResourceReference(FrameworkElement.StyleProperty, "TankWindowStyle"); // cabeçalho no tema (8E)
+        return dialog;
     }
 
     private static Button CreateDialogButton(string text, bool isPrimary)

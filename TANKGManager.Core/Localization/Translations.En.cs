@@ -119,6 +119,13 @@ internal static partial class Translations
         ["Common_Cancel"] = "Cancel",
         ["Common_Confirm"] = "Confirm",
         ["Common_Add"] = "Add",
+        ["Common_Yes"] = "Yes",
+        ["Common_No"] = "No",
+        ["Common_Ok"] = "OK",
+        ["Window_Minimize"] = "Minimize",
+        ["Window_Maximize"] = "Maximize",
+        ["Window_Restore"] = "Restore",
+        ["Window_Close"] = "Close",
 
         ["Timeline_Title"] = "Timeline",
         ["Tip_TimelineToggle"] = "Show / hide the timeline",

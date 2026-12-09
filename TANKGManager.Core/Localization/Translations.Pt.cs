@@ -130,6 +130,13 @@ internal static partial class Translations
         ["Common_Cancel"] = "Cancelar",
         ["Common_Confirm"] = "Confirmar",
         ["Common_Add"] = "Adicionar",
+        ["Common_Yes"] = "Sim",
+        ["Common_No"] = "Não",
+        ["Common_Ok"] = "OK",
+        ["Window_Minimize"] = "Minimizar",
+        ["Window_Maximize"] = "Maximizar",
+        ["Window_Restore"] = "Restaurar",
+        ["Window_Close"] = "Fechar",
 
         // Linha do tempo
         ["Timeline_Title"] = "Linha do tempo",

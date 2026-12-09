@@ -595,6 +595,14 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - **Correção junto:** "Músicas com backing track começam em" (`AppSettings.BackingStartMode`) não era gravada no `settings.json` e voltava para Backing ao reabrir; agora é gravada e lida (ausente/inválida = Backing).
 - Testes: 522 no total.
 
+### 13.8 Etapa 8E — janela e barras no tema (concluída e validada)
+- **Decisão do usuário:** barra de título própria (`WindowChrome`), opção (b).
+- **Barras de rolagem:** estilo global de `ScrollBar` em `App.xaml` (10 px, sem setas, alça arredondada; clareia ao passar o mouse na barra e fica na cor de destaque sobre a alça ou ao arrastar). Vale para todas as listas, inclusive as das listas suspensas.
+- **Janelas:** estilo `TankWindowStyle` (cabeçalho escuro com ícone, título — apagado quando a janela está inativa — e botões minimizar / maximizar-restaurar / fechar, fechar vermelho ao passar o mouse). Aplicado na janela principal, Configurações e todos os diálogos do `WpfUserInteractionService` (só o botão fechar onde a janela não muda de tamanho). Arrastar, duplo clique, encaixe e redimensionar continuam do Windows.
+- `Controls/ThemedWindow.cs` (só código de janela): comandos dos botões, margem quando maximizada (`SystemParameters.WindowResizeBorderThickness`) e reajuste do `SizeToContent` após a primeira exibição — sem ele, as janelas ajustadas ao conteúdo ficavam com uma faixa preta à direita e embaixo (o WPF media contando a moldura removida).
+- `Confirm` / `ShowInfo` / `ShowError` trocaram a MessageBox do Windows por diálogos no tema (Sim/Não ou OK; ⚠ nos avisos; Enter confirma, Esc cancela). O erro de inicialização do app continua na MessageBox nativa.
+- Cores novas como recursos (`WindowBackgroundBrush`, `TitleBar*`, `Caption*`, `ScrollBarThumb*`), prontas para a 8F. Textos `Common_Yes/No/Ok` e `Window_Minimize/Maximize/Restore/Close` nos 5 idiomas. Testes: 522 no total.
+
 ### 13.6 Plano de execução das etapas 8B a 8F (ordem: 8D → 8E → 8F → 8B → 8C)
 Cada etapa termina com build/testes limpos, relatório e teste do usuário; commit e documentação só depois.
 
@@ -604,7 +612,7 @@ Cada etapa termina com build/testes limpos, relatório e teste do usuário; comm
 3. Seletor na página de álbuns (e na aba Artistas, se usar a mesma grade); a grade usa os valores do ViewModel.
 4. Textos nos 5 idiomas, testes da configuração e do cálculo, README.
 
-**8E — janela e barras no tema** (decidir antes: barra de título própria ou barra do Windows em modo escuro)
+**8E — janela e barras no tema** (concluída com barra de título própria; ver 13.8)
 1. Estilo global de `ScrollBar` (fina, escura, destaque ao passar o mouse) em `App.xaml`, valendo para todas as listas.
 2. Barra de título: (a) modo escuro do DWM em todas as janelas, ou (b) `WindowChrome` com cabeçalho e botões próprios, mantendo arrastar, duplo clique, encaixe e redimensionar.
 3. Aplicar na janela principal, Configurações e diálogos do `WpfUserInteractionService`.
