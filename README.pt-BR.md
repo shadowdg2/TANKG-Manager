@@ -20,6 +20,21 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 **Configurações:** cor de destaque e reprodução bit-perfect
 <img src="docs/screenshots/4.png" alt="Janela de configurações com roda de cores e opção bit-perfect" width="420">
 
+**Vários mapas de presets:** por exemplo "Base" e "Solo" na mesma música, pelo menu **Mapas ▾**
+![Linha do tempo com o menu Mapas aberto: novo, duplicar, renomear, criar mapa da backing, excluir](docs/screenshots/5.png)
+
+**Backing track com alinhamento automático:** o offset é encontrado sozinho, com a confiança e o Desfazer
+![Faixa Backing depois do alinhamento automático, mostrando o offset aplicado e a confiança](docs/screenshots/6.png)
+
+**Mapa da backing:** um mapa que segue o tempo da própria backing (selo "tempo da backing", mapa marcado com "· BT")
+![Linha do tempo editando um mapa da backing sobre a forma de onda da backing](docs/screenshots/7.png)
+
+**Afinação por música:** escolha a categoria e a afinação, ou digite uma personalizada
+<img src="docs/screenshots/8.png" alt="Janela de afinação com a categoria 6 cordas drop aberta" width="420">
+
+**Selos de afinação e de backing na lista de músicas**
+![Setlist mostrando os selos BT e de afinação ao lado de cada música](docs/screenshots/9.png)
+
 ---
 
 ## 📥 Instalação (usuário final)

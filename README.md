@@ -24,6 +24,21 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 **Settings:** accent color and bit-perfect playback
 <img src="docs/screenshots/4.png" alt="Settings window with color wheel and bit-perfect option" width="420">
 
+**Multiple preset maps:** e.g. "Rhythm" and "Lead" for the same song, from the **Maps ▾** menu
+![Timeline with the Maps menu open: new, duplicate, rename, create backing map, delete](docs/screenshots/5.png)
+
+**Backing track with automatic alignment:** the offset is found for you, with a confidence score and Undo
+![Backing strip after automatic alignment, showing the applied offset and confidence](docs/screenshots/6.png)
+
+**Backing map:** a map that follows the backing's own time (badge "backing time", map marked "· BT")
+![Timeline editing a backing map over the backing track's waveform](docs/screenshots/7.png)
+
+**Guitar tuning per song:** pick a category and a tuning, or type a custom one
+<img src="docs/screenshots/8.png" alt="Tuning dialog with the 6-string drop category open" width="420">
+
+**Tuning and backing badges in the song list**
+![Setlist showing BT and tuning badges next to each song](docs/screenshots/9.png)
+
 ---
 
 ## 📥 Installation
