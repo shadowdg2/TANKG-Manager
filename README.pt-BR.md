@@ -24,7 +24,7 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 
 ## 📥 Instalação (usuário final)
 
-1. Baixe o arquivo `TANK-G-Manager-v1.0.2-win-x64.zip` na página de [Releases](../../releases).
+1. Baixe o arquivo `TANK-G-Manager-v1.0.3-win-x64.zip` na página de [Releases](../../releases).
 2. Extraia a pasta em um lugar definitivo, por exemplo `C:\Programas\TANK-G Manager`.
 3. Abra `TANKGManager.App.exe`. Para criar um atalho, clique com o botão direito no `.exe` e escolha **Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)**.
 

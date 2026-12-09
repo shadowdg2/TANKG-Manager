@@ -15,7 +15,7 @@
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
 
     <!-- Versão do app (aparece em ⚙ Configurações, nas Propriedades do .exe e no nome do zip de release) -->
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Product>TANK-G Manager</Product>
     <AssemblyTitle>TANK-G Manager</AssemblyTitle>
   </PropertyGroup>

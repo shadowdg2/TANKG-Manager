@@ -28,7 +28,7 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 
 ## 📥 Installation
 
-1. Download `TANK-G-Manager-v1.0.2-win-x64.zip` from the [Releases](../../releases) page.
+1. Download `TANK-G-Manager-v1.0.3-win-x64.zip` from the [Releases](../../releases) page.
 2. Extract the folder to a permanent place, for example `C:\Programs\TANK-G Manager`.
 3. Run `TANKGManager.App.exe`. To create a shortcut, right-click the `.exe` and choose **Show more options → Send to → Desktop (create shortcut)**.
 
