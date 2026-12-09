@@ -16,6 +16,13 @@ public sealed class MappingEvent
 {
     public Guid Id { get; }
     public Guid TrackId { get; }
+
+    /// <summary>
+    /// Mapa de presets ao qual o evento pertence. Nulo só ao criar sem mapa definido: o
+    /// repositório coloca o evento no mapa ativo da música.
+    /// </summary>
+    public Guid? MapId { get; }
+
     public long TimestampMs { get; }
     public MidiActionType ActionType { get; }
     public int? Bank { get; }
@@ -35,7 +42,8 @@ public sealed class MappingEvent
         long timestampMs,
         MidiActionType actionType,
         int? bank,
-        int? position)
+        int? position,
+        Guid? mapId = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id do evento não pode ser vazio.", nameof(id));
@@ -56,5 +64,12 @@ public sealed class MappingEvent
         ActionType = actionType;
         Bank = bank;
         Position = position;
+        MapId = mapId == Guid.Empty ? null : mapId;
     }
+
+    /// <summary>Cópia do evento em outro mapa.</summary>
+    public MappingEvent WithMapId(Guid mapId) => new(Id, TrackId, TimestampMs, ActionType, Bank, Position, mapId);
+
+    /// <summary>Cópia com novo Id (para duplicar um mapa).</summary>
+    public MappingEvent CopyToMap(Guid mapId) => new(Guid.NewGuid(), TrackId, TimestampMs, ActionType, Bank, Position, mapId);
 }

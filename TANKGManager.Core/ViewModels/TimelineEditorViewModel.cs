@@ -51,6 +51,9 @@ public sealed class TimelineEditorViewModel : ViewModelBase
 
     public ObservableCollection<TimelineMarkerViewModel> Markers { get; } = [];
 
+    /// <summary>Sincronização dona deste editor (mapas de presets, modo, eventos).</summary>
+    public SyncMappingViewModel Sync => _owner;
+
     /// <summary>Depois de uma troca de idioma: relê os textos do editor e dos marcadores.</summary>
     public void RefreshLocalizedText()
     {
@@ -346,7 +349,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
         var bank = previous?.Bank ?? 1;
         var position = previous?.Position ?? 1;
 
-        var newEvent = new MappingEvent(Guid.NewGuid(), track.Id, ms, MidiActionType.ProgramChange, bank, position);
+        var newEvent = new MappingEvent(Guid.NewGuid(), track.Id, ms, MidiActionType.ProgramChange, bank, position, _owner.CurrentMapId);
 
         var ok = await PersistAndReloadAsync(
             () => _mappingRepository.AddAsync(newEvent),
@@ -560,7 +563,7 @@ public sealed class TimelineEditorViewModel : ViewModelBase
     }
 
     private static MappingEvent CopyWith(MappingEvent ev, long? timestampMs = null, int? bank = null, int? position = null) =>
-        new(ev.Id, ev.TrackId, timestampMs ?? ev.TimestampMs, ev.ActionType, bank ?? ev.Bank, position ?? ev.Position);
+        new(ev.Id, ev.TrackId, timestampMs ?? ev.TimestampMs, ev.ActionType, bank ?? ev.Bank, position ?? ev.Position, ev.MapId);
 
     private async Task<bool> PersistAndReloadAsync(Func<Task> persist, string successMessage)
     {

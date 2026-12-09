@@ -36,14 +36,20 @@ public sealed class SyncEngine : ISyncEngine
             HasInitialPreset);
     }
 
-    public async Task LoadTrackMappingsAsync(Guid trackId)
+    public Task LoadTrackMappingsAsync(Guid trackId) =>
+        LoadAsync(trackId, () => _mappingRepository.GetByTrackIdAsync(trackId));
+
+    public Task LoadMapAsync(Guid trackId, Guid mapId) =>
+        LoadAsync(trackId, () => _mappingRepository.GetByMapIdAsync(mapId));
+
+    private async Task LoadAsync(Guid trackId, Func<Task<IReadOnlyList<MappingEvent>>> loadEvents)
     {
         // Recarregar a MESMA faixa (ex.: após editar um marcador no Timeline Editor) preserva
         // o último PC enviado: a pedaleira já está nesse preset, então não há motivo para reenviá-lo.
         // Trocar de faixa reinicia a deduplicação.
         var isSameTrack = _currentTrackId == trackId;
         _currentTrackId = trackId;
-        _mappings = (await _mappingRepository.GetByTrackIdAsync(trackId))
+        _mappings = (await loadEvents())
             .OrderBy(m => m.TimestampMs)
             .ToList();
 

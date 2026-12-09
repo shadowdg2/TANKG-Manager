@@ -14,7 +14,7 @@ public sealed class DatabaseInitializerTests
             await db.InitializeAsync();
             var version = await db.Initializer.GetSchemaVersionAsync();
             Assert.Equal(DatabaseInitializer.LatestSchemaVersion, version);
-            Assert.Equal(5, version);
+            Assert.Equal(6, version);
 
             // Idempotência: chamar novamente não deve falhar nem alterar versão
             await db.InitializeAsync();

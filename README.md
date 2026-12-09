@@ -74,6 +74,10 @@ The interface is available in **English, Portuguese, Spanish, French and German*
   - **Rehearsal:** shows the markers but sends nothing to the pedal.
   - **Disabled:** just plays the music.
 
+**Several preset maps per song.** A song can have more than one preset timeline, for example "Rhythm" and "Solo". On the timeline header, pick the map in **Map:**; that map is the one sent to the pedal, and the choice is saved with the song. The **Maps ▾** button creates, duplicates, renames or deletes maps. **Duplicate** is the quick way to make the "Solo" from the "Rhythm": all presets are copied and you only change the parts that differ.
+
+**Optional: a preset map per setlist.** Most people never need this. If you want, right-click a setlist → **Preset map...** and pick a map name (e.g. "Rhythm"). While playing that setlist, songs that have a map with that name use it; the others use their own chosen map. Choose "The map chosen in each song" to turn it off.
+
 ### 7. Backing tracks (play without the guitar)
 - Link a version of the song **without guitar** (for example, one downloaded from YouTube) with **right-click → Backing track...**. Accepted formats: MP3, M4A, WAV and FLAC. WEBM/OPUS files must be converted to MP3 first.
 - Songs with a backing track show a **BT** badge. In the player, the **Original | Backing** switch changes the audio instantly, and your choice is saved for that song.

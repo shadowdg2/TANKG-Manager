@@ -593,6 +593,10 @@ public sealed class TimelineEditorViewModelTests
             Task.FromResult<IReadOnlyList<MappingEvent>>(
                 _events.Values.Where(e => e.TrackId == trackId).OrderBy(e => e.TimestampMs).ToList());
 
+        public Task<IReadOnlyList<MappingEvent>> GetByMapIdAsync(Guid mapId) =>
+            Task.FromResult<IReadOnlyList<MappingEvent>>(
+                _events.Values.Where(e => e.MapId == mapId).OrderBy(e => e.TimestampMs).ToList());
+
         public Task<MappingEvent> AddAsync(MappingEvent mappingEvent)
         {
             ThrowIfFailing();

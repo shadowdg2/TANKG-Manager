@@ -41,7 +41,22 @@ public sealed class BackingTrackMigrationTests
             }
             await setlistRepo.AddTrackAsync(setlist.Id, track.Id);
             var mapping = new MappingEvent(Guid.NewGuid(), track.Id, 42_000, MidiActionType.ProgramChange, 3, 2);
-            await mappingRepo.AddAsync(mapping);
+            // Preset gravado como na 1.0 (sem mapa de presets).
+            await using (var conn = await db.ConnectionFactory.CreateOpenConnectionAsync())
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = """
+                    INSERT INTO MappingEvents (Id, TrackId, TimestampMs, ActionType, Bank, Position)
+                    VALUES ($id, $trackId, $ms, $action, $bank, $position);
+                    """;
+                cmd.Parameters.AddWithValue("$id", mapping.Id.ToString());
+                cmd.Parameters.AddWithValue("$trackId", track.Id.ToString());
+                cmd.Parameters.AddWithValue("$ms", mapping.TimestampMs);
+                cmd.Parameters.AddWithValue("$action", (int)mapping.ActionType);
+                cmd.Parameters.AddWithValue("$bank", mapping.Bank!.Value);
+                cmd.Parameters.AddWithValue("$position", mapping.Position!.Value);
+                await cmd.ExecuteNonQueryAsync();
+            }
 
             // Atualização (o que o app faz ao abrir).
             await db.InitializeAsync();
@@ -255,7 +270,7 @@ public sealed class BackingTrackMigrationTests
             var song = await AddLegacyTrackAsync(db, new Track(Guid.NewGuid(), @"C:\M\Faint.mp3", "h1", "Faint", "LP", "Meteora", 1, 162_000, true, addedAt));
 
             await db.InitializeAsync();
-            Assert.Equal(5, await db.Initializer.GetSchemaVersionAsync());
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, await db.Initializer.GetSchemaVersionAsync());
 
             var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
             var loaded = (await trackRepo.GetByIdAsync(song.Id))!;

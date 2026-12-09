@@ -349,6 +349,11 @@
                                                   Command="{Binding PlacementTarget.Tag.SetSetlistStartOnOriginalCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   CommandParameter="{Binding}" />
                                         <Separator />
+                                        <!-- Opcional: a setlist pede um mapa de presets pelo nome (ex.: "Base") -->
+                                        <MenuItem Header="{l:Tr Menu_SetlistPresetMap}"
+                                                  Command="{Binding PlacementTarget.Tag.SetSetlistPresetMapCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
                                         <MenuItem Header="{l:Tr Nav_Rename}"
                                                   Command="{Binding PlacementTarget.Tag.RenameSetlistCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                   CommandParameter="{Binding}" />

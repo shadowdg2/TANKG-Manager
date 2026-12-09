@@ -1,3 +1,4 @@
+using TANKGManager.Core.Localization;
 using Microsoft.Data.Sqlite;
 
 namespace TANKGManager.Infrastructure.Persistence;
@@ -123,8 +124,44 @@ public sealed class DatabaseInitializer
                 ADD COLUMN Tuning TEXT NULL CHECK (Tuning IS NULL OR length(Tuning) BETWEEN 1 AND 40);
 
             CREATE INDEX IF NOT EXISTS IX_Tracks_Tuning ON Tracks (Tuning COLLATE NOCASE);
+            """),
+
+        // v6: vários mapas de presets por música ("Base", "Solo"...). Os presets que já existem
+        // viram o mapa padrão (ativo) de cada música, sem perder nada. A setlist pode pedir um
+        // mapa pelo nome (nulo = cada música usa o seu ativo). $defaultMapName = nome traduzido.
+        (6, """
+            CREATE TABLE IF NOT EXISTS PresetMaps (
+                Id TEXT PRIMARY KEY,
+                TrackId TEXT NOT NULL,
+                Name TEXT NOT NULL COLLATE NOCASE CHECK (length(Name) BETWEEN 1 AND 40),
+                SortOrder INTEGER NOT NULL DEFAULT 0,
+                IsActive INTEGER NOT NULL DEFAULT 0 CHECK (IsActive IN (0, 1)),
+                UNIQUE (TrackId, Name),
+                FOREIGN KEY (TrackId) REFERENCES Tracks(Id) ON DELETE CASCADE
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS UX_PresetMaps_Active ON PresetMaps (TrackId) WHERE IsActive = 1;
+
+            INSERT INTO PresetMaps (Id, TrackId, Name, SortOrder, IsActive)
+                SELECT lower(substr(h, 1, 8) || '-' || substr(h, 9, 4) || '-' || substr(h, 13, 4) || '-' || substr(h, 17, 4) || '-' || substr(h, 21, 12)),
+                       TrackId, $defaultMapName, 0, 1
+                FROM (SELECT TrackId, hex(randomblob(16)) AS h FROM (SELECT DISTINCT TrackId FROM MappingEvents));
+
+            ALTER TABLE MappingEvents
+                ADD COLUMN MapId TEXT NULL REFERENCES PresetMaps(Id) ON DELETE CASCADE;
+
+            UPDATE MappingEvents
+                SET MapId = (SELECT p.Id FROM PresetMaps p WHERE p.TrackId = MappingEvents.TrackId);
+
+            CREATE INDEX IF NOT EXISTS IX_MappingEvents_Map_Time ON MappingEvents (MapId, TimestampMs);
+
+            ALTER TABLE Setlists
+                ADD COLUMN PresetMapName TEXT NULL CHECK (PresetMapName IS NULL OR length(PresetMapName) BETWEEN 1 AND 40);
             """)
     ];
+
+    /// <summary>Nome do mapa de presets criado automaticamente (traduzido no idioma do app).</summary>
+    public static string DefaultMapName => Loc.T("PresetMap_DefaultName");
 
     /// <summary>Versão do esquema depois de todas as migrações.</summary>
     public static int LatestSchemaVersion => Migrations[^1].Version;
@@ -164,6 +201,8 @@ public sealed class DatabaseInitializer
                 {
                     cmd.Transaction = transaction;
                     cmd.CommandText = sql;
+                    if (sql.Contains("$defaultMapName", StringComparison.Ordinal))
+                        cmd.Parameters.AddWithValue("$defaultMapName", DefaultMapName);
                     await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 }
 

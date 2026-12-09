@@ -152,6 +152,16 @@ public partial class TimelineEditorControl : UserControl
 
     #region Régua
 
+    /// <summary>Só visual: o botão "Mapas" abre o próprio menu com clique esquerdo.</summary>
+    private void MapMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.DataContext = button.DataContext;
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (e.OldValue is INotifyPropertyChanged oldVm)

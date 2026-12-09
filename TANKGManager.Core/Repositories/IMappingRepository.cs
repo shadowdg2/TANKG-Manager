@@ -8,12 +8,18 @@ namespace TANKGManager.Core.Repositories;
 public interface IMappingRepository
 {
     /// <summary>
-    /// Retorna todos os eventos de mapeamento de uma faixa, ordenados por TimestampMs ascendente.
+    /// Retorna os eventos do mapa ATIVO da faixa (o que toca por padrão), ordenados por TimestampMs.
     /// </summary>
     Task<IReadOnlyList<MappingEvent>> GetByTrackIdAsync(Guid trackId);
 
     /// <summary>
-    /// Adiciona um novo evento de mapeamento.
+    /// Retorna os eventos de um mapa de presets, ordenados por TimestampMs.
+    /// </summary>
+    Task<IReadOnlyList<MappingEvent>> GetByMapIdAsync(Guid mapId);
+
+    /// <summary>
+    /// Adiciona um novo evento de mapeamento. Sem <see cref="MappingEvent.MapId"/>, entra no
+    /// mapa ativo da música (criado se ainda não existir). Retorna o evento com o mapa definido.
     /// </summary>
     Task<MappingEvent> AddAsync(MappingEvent mappingEvent);
 
@@ -28,7 +34,7 @@ public interface IMappingRepository
     Task DeleteAsync(Guid id);
 
     /// <summary>
-    /// Substitui todos os mapeamentos de uma faixa por uma nova lista.
+    /// Substitui os eventos do mapa ativo de uma faixa por uma nova lista.
     /// Útil para salvar alterações em lote do Timeline Editor.
     /// </summary>
     Task ReplaceTrackMappingsAsync(Guid trackId, IEnumerable<MappingEvent> newMappings);

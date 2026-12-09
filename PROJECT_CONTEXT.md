@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar) e 7B (afinação por música) concluídas e validadas; próxima: 7C (vários mapas de presets). Ver seção 12.  
+> **Status do Projeto:** Versão 1.0.2 publicada. Etapas 7A (rolagem ao arrastar), 7B (afinação por música) e 7C (vários mapas de presets) concluídas e validadas; próxima: 7D (mapa de presets da backing). Ver seção 12.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -477,7 +477,7 @@ Persistência do dispositivo de áudio e da timeline recolhida, `MediaFoundation
 
 ---
 
-## 12. Escopo da sessão de 2026-12-08 (7A e 7B concluídas; cada etapa começa só com autorização do usuário)
+## 12. Escopo da sessão de 2026-12-08 (7A, 7B e 7C concluídas; cada etapa começa só com autorização do usuário)
 
 ### 12.0 Ordem das etapas e motivo
 Do mais simples e independente para o que mexe na estrutura; cada etapa termina com build/testes limpos e teste prático do usuário.
@@ -509,12 +509,20 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
   - **Diálogo:** Categoria → Afinação, ou "Personalizada" com campo de nome e lista das personalizadas já usadas. Usa só caixas de seleção comuns, porque a caixa editável não mostrava o texto no tema escuro. "Sem afinação" limpa.
   - **Testes:** 461 no total (normalização, categorias, resumo, migração 4→5, repositório, integridade e fluxo da biblioteca com filtro).
 
-### 12.3 Etapa 7C — vários mapas de presets por música ("presets de presets")
+### 12.3 Etapa 7C — vários mapas de presets por música ("presets de presets") (concluída e validada)
 - **Motivo:** guitarra base e solo trocam de preset em momentos diferentes. Cada música passa a ter um ou mais **mapas** (linhas do tempo de presets) com nome, por exemplo "Base" e "Solo".
 - **Uso:** seletor de mapa no topo da timeline (criar, renomear, duplicar, excluir). O mapa escolhido é o que o `SyncEngine` envia para a pedaleira.
 - **Qual mapa toca (decidido):** a escolha fica salva por música (como Original/Backing) e serve para a maioria dos usuários. A setlist pode, **opcionalmente**, escolher um mapa por nome (ex.: "Base"); músicas sem um mapa com esse nome usam a própria escolha. O guia de uso explica que essa opção existe para quem precisar.
 - **Dados:** tabela nova `PresetMaps` (Id, TrackId, Nome, Ordem, ...) e `MappingEvents.MapId`. Na migração, os presets que já existem viram o mapa "Principal" de cada música, sem perder nada.
 - **Duplicar** um mapa é o caminho rápido para criar o "Solo" a partir da "Base" e só mudar os trechos diferentes.
+- **Implementado:**
+  - **Core:** `PresetMap` (nome limpo, até 40 caracteres, comparação sem maiúsculas; `ChooseForPlayback`: nome pedido pela setlist → ativo da música → primeiro). `MappingEvent.MapId` (opcional; sem mapa, o repositório usa o ativo). `Setlist.PresetMapName` (opcional).
+  - **Banco:** migração 6 — tabela `PresetMaps` (Id, TrackId, Name único por música sem maiúsculas, SortOrder, IsActive com índice único parcial: um ativo por música), `MappingEvents.MapId` (cascata) e `Setlists.PresetMapName`. Presets existentes viram o mapa padrão ativo de cada música; o nome padrão segue o idioma do app ("Principal"/"Main"...). Antes de abrir o app pela primeira vez na v6 foi guardada uma cópia `library.antes-v6.db`.
+  - **Repositórios:** `IPresetMapRepository` (`EnsureMapsAsync`, `CreateAsync` vazio ou cópia com Ids novos, `RenameAsync`, `DeleteAsync` — não exclui o último; se era o ativo, o primeiro restante vira ativo —, `SetActiveAsync`, `GetAllNamesAsync`). `IMappingRepository.GetByTrackIdAsync` passa a devolver o mapa ativo; novo `GetByMapIdAsync`.
+  - **Sincronização:** `ISyncEngine.LoadMapAsync(trackId, mapId)`; trocar de mapa na mesma música mantém o último PC enviado e, no Automático, envia na hora o preset do novo mapa. `SyncMappingViewModel` com `Maps`/`SelectedMap`, comandos Novo/Duplicar/Renomear/Excluir, cargas em fila (`SemaphoreSlim`) para a última pedida valer. Mapa novo vazio rebaixa Automático → Ensaio (regra existente).
+  - **Setlist:** botão direito → "Mapa de presets..." (lista: "O mapa escolhido em cada música" + nomes da biblioteca). `PlayerViewModel.QueuePresetMapName` acompanha a fila da setlist e vale na hora se ela estiver tocando. Escolher outro mapa na timeline durante a setlist toca esse mapa e salva como escolha da música.
+  - **UI:** seletor "Mapa:" e botão "Mapas ▾" no cabeçalho da timeline; diálogo de escolha genérico `PromptForChoice` (caixa de seleção comum). Textos nos 5 idiomas; README (en/pt) explica a opção da setlist.
+  - **Testes:** 474 no total (modelo, repositório, migração 5→6, troca de mapa com MIDI, escolha da setlist, menu da timeline).
 
 ### 12.4 Etapa 7D — mapa de presets da backing (opção A, escolhida pelo usuário)
 - **Motivo:** algumas backings ficam alinhadas no começo e desalinhadas no fim (outro andamento, trecho cortado ou repetido). Um offset único não resolve.

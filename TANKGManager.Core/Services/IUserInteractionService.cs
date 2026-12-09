@@ -32,6 +32,11 @@ public interface IUserInteractionService
     string? PromptForText(string title, string message, string initialValue = "");
     SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle);
     bool Confirm(string title, string message);
+
+    /// <summary>
+    /// Escolha de uma opção numa lista (caixa de seleção). Retorna o índice escolhido ou null se cancelou.
+    /// </summary>
+    int? PromptForChoice(string title, string message, IReadOnlyList<string> options, int selectedIndex);
     void ShowInfo(string title, string message);
     void ShowError(string title, string message);
 

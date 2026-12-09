@@ -188,6 +188,7 @@ public sealed class SetlistItemViewModel : ViewModelBase
 {
     private AudioSourceMode? _backingStartMode;
     private AudioSourceMode _defaultBackingStartMode;
+    private string? _presetMapName;
 
     public Guid Id { get; }
     public string Name { get; }
@@ -201,6 +202,14 @@ public sealed class SetlistItemViewModel : ViewModelBase
         CreatedAt = setlist.CreatedAt;
         _backingStartMode = setlist.BackingStartMode;
         _defaultBackingStartMode = defaultBackingStartMode;
+        _presetMapName = setlist.PresetMapName;
+    }
+
+    /// <summary>Mapa de presets pedido pela setlist (nulo = cada música usa o seu).</summary>
+    public string? PresetMapName
+    {
+        get => _presetMapName;
+        set => SetProperty(ref _presetMapName, value);
     }
 
     /// <summary>Escolha própria da setlist (nula = segue as Configurações).</summary>

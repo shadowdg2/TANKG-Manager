@@ -264,6 +264,39 @@ public sealed class WpfUserInteractionService : IUserInteractionService
 
     private sealed record TuningCategoryOption(TuningGroup? Group, string Name);
 
+    public int? PromptForChoice(string title, string message, IReadOnlyList<string> options, int selectedIndex)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var dialog = CreateDarkDialog(title, minWidth: 420);
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(message));
+
+        // Caixa de seleção comum (a editável não mostra o texto no tema escuro).
+        var combo = new ComboBox
+        {
+            ItemsSource = options,
+            SelectedIndex = options.Count == 0 ? -1 : Math.Clamp(selectedIndex, 0, options.Count - 1),
+            Height = FieldHeight,
+            FontSize = DialogFontSize,
+            MinWidth = 260,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        root.Children.Add(combo);
+
+        int? result = null;
+        root.Children.Add(CreateButtonRow(dialog, Loc.T("Common_Confirm"), () =>
+        {
+            if (combo.SelectedIndex < 0) return false;
+            result = combo.SelectedIndex;
+            return true;
+        }));
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => combo.Focus();
+        dialog.ShowDialog();
+        return result;
+    }
+
     public string? PromptForText(string title, string message, string initialValue = "")
     {
         var dialog = CreateDarkDialog(title, minWidth: 400);

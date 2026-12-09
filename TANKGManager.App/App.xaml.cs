@@ -79,7 +79,8 @@ public partial class App : Application
             var mappingRepository = new SqliteMappingRepository(connectionFactory);
             var syncEngine = new SyncEngine(_midiService, mappingRepository);
             var waveformService = new NAudioWaveformService();
-            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel, waveformService);
+            var presetMapRepository = new SqlitePresetMapRepository(connectionFactory);
+            var syncMappingViewModel = new SyncMappingViewModel(_audioEngine, syncEngine, mappingRepository, interactionService, _playerViewModel, waveformService, presetMapRepository);
 
             var libraryViewModel = new LibraryViewModel(
                 trackRepository,
@@ -89,7 +90,8 @@ public partial class App : Application
                 interactionService,
                 _playerViewModel,
                 albumArtService,
-                backingTrackService)
+                backingTrackService,
+                presetMapRepository)
             {
                 DefaultBackingMode = settingsViewModel.BackingStartMode // marca o menu das setlists
             };

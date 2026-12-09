@@ -57,6 +57,37 @@
                        FontSize="11"
                        VerticalAlignment="Center"
                        Margin="10,0,0,0" />
+
+            <!-- Mapas de presets da música ("Base", "Solo"...): o escolhido é o que vai para a pedaleira -->
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="18,0,0,0"
+                        Visibility="{Binding Sync.HasMaps, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{l:Tr Timeline_MapLabel}" Foreground="#8A8A8A" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox ItemsSource="{Binding Sync.Maps}"
+                          SelectedItem="{Binding Sync.SelectedMap, Mode=TwoWay}"
+                          DisplayMemberPath="Name"
+                          MinWidth="130"
+                          Height="22"
+                          FontSize="11"
+                          ToolTip="{l:Tr Tip_TimelineMap}" />
+                <Button x:Name="MapMenuButton"
+                        Content="{l:Tr Timeline_MapMenu}"
+                        Click="MapMenuButton_Click"
+                        Style="{StaticResource SmallTrackButtonStyle}"
+                        Margin="6,0,0,0"
+                        Padding="8,0"
+                        Height="22"
+                        ToolTip="{l:Tr Tip_TimelineMapMenu}">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="{l:Tr Timeline_MapNew}" Command="{Binding Sync.NewMapCommand}" />
+                            <MenuItem Header="{l:Tr Timeline_MapDuplicate}" Command="{Binding Sync.DuplicateMapCommand}" />
+                            <MenuItem Header="{l:Tr Timeline_MapRename}" Command="{Binding Sync.RenameMapCommand}" />
+                            <Separator />
+                            <MenuItem Header="{l:Tr Timeline_MapDelete}" Command="{Binding Sync.DeleteMapCommand}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+            </StackPanel>
         </DockPanel>
 
         <Grid Grid.Row="1" Margin="16,0,16,8"

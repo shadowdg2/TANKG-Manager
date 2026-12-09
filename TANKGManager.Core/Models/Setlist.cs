@@ -15,7 +15,13 @@ public sealed class Setlist
     /// </summary>
     public AudioSourceMode? BackingStartMode { get; }
 
-    public Setlist(Guid id, string name, DateTimeOffset createdAt, AudioSourceMode? backingStartMode = null)
+    /// <summary>
+    /// Opcional: nome do mapa de presets que esta setlist usa (ex.: "Base"). Músicas que não têm um
+    /// mapa com esse nome usam o próprio mapa escolhido. Nulo = cada música usa o seu.
+    /// </summary>
+    public string? PresetMapName { get; }
+
+    public Setlist(Guid id, string name, DateTimeOffset createdAt, AudioSourceMode? backingStartMode = null, string? presetMapName = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id da setlist não pode ser vazio.", nameof(id));
@@ -28,9 +34,12 @@ public sealed class Setlist
         Name = name.Trim();
         CreatedAt = createdAt;
         BackingStartMode = backingStartMode;
+        PresetMapName = PresetMap.NormalizeName(presetMapName);
     }
 
-    public Setlist WithName(string name) => new(Id, name, CreatedAt, BackingStartMode);
+    public Setlist WithName(string name) => new(Id, name, CreatedAt, BackingStartMode, PresetMapName);
 
-    public Setlist WithBackingStartMode(AudioSourceMode? mode) => new(Id, Name, CreatedAt, mode);
+    public Setlist WithBackingStartMode(AudioSourceMode? mode) => new(Id, Name, CreatedAt, mode, PresetMapName);
+
+    public Setlist WithPresetMapName(string? presetMapName) => new(Id, Name, CreatedAt, BackingStartMode, presetMapName);
 }

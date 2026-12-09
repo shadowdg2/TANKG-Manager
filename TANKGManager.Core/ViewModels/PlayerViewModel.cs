@@ -290,6 +290,18 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// </summary>
     public AudioSourceMode? QueueBackingStartMode { get; set; }
 
+    private string? _queuePresetMapName;
+
+    /// <summary>
+    /// Mapa de presets pedido pela setlist que está tocando (nulo = cada música usa o seu).
+    /// Vale para todas as músicas dessa fila.
+    /// </summary>
+    public string? QueuePresetMapName
+    {
+        get => _queuePresetMapName;
+        set => SetProperty(ref _queuePresetMapName, value);
+    }
+
     /// <summary>Fim da barra de volume da backing (1,5 = 150%).</summary>
     public float BackingVolumeMaximum => BackingTrack.MaxVolume;
 
@@ -506,7 +518,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// Só quando <paramref name="contextQueue"/> é uma nova fila: como começam as backings dela
     /// (escolha da setlist). Nulo = segue as Configurações.
     /// </param>
-    public async Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null, AudioSourceMode? backingStartMode = null)
+    /// <param name="presetMapName">Só com uma nova fila: o mapa de presets pedido pela setlist (opcional).</param>
+    public async Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null, AudioSourceMode? backingStartMode = null, string? presetMapName = null)
     {
         ArgumentNullException.ThrowIfNull(track);
 
@@ -525,6 +538,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
                 _queue.Clear();
                 _queue.AddRange(newQueue);
                 QueueBackingStartMode = backingStartMode;
+                QueuePresetMapName = presetMapName;
             }
         }
         else if (_queue.Count == 0 || !_queue.Any(t => t.Id == track.Id))
@@ -532,6 +546,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             _queue.Clear();
             _queue.Add(track);
             QueueBackingStartMode = null;
+            QueuePresetMapName = null;
         }
 
         _currentQueueIndex = _queue.FindIndex(t => t.Id == track.Id);

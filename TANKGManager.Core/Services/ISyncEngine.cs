@@ -16,6 +16,12 @@ public interface ISyncEngine
     Task LoadTrackMappingsAsync(Guid trackId);
 
     /// <summary>
+    /// Carrega um mapa de presets específico da faixa (ex.: "Solo"). Trocar de mapa na mesma faixa
+    /// mantém o último preset enviado, como ao recarregar a mesma faixa.
+    /// </summary>
+    Task LoadMapAsync(Guid trackId, Guid mapId);
+
+    /// <summary>
     /// Define o modo de sincronização.
     /// </summary>
     void SetMode(SyncMode mode, long currentPositionMs, bool isPlaying);

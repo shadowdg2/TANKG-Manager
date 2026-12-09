@@ -1,3 +1,4 @@
+using TANKGManager.Core.Exceptions;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using TANKGManager.Core.Models;
@@ -15,11 +16,43 @@ public sealed class SyncMappingViewModel : ViewModelBase
     private readonly IMappingRepository _mappingRepository;
     private readonly IUserInteractionService _interactionService;
     private readonly PlayerViewModel _playerViewModel;
+    private readonly IPresetMapRepository? _presetMapRepository;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private PresetMap? _selectedMap;
+    private bool _isSettingMaps;
     private Track? _currentTrack;
     private SyncMode _currentMode;
     private SyncStateSnapshot? _stateSnapshot;
 
     public ObservableCollection<MappingEvent> Events { get; } = [];
+
+    /// <summary>Mapas de presets da música atual ("Base", "Solo"...).</summary>
+    public ObservableCollection<PresetMap> Maps { get; } = [];
+
+    /// <summary>
+    /// Mapa em uso: é o que aparece na timeline e o que a sincronização envia para a pedaleira.
+    /// Escolher outro pela lista salva a escolha na música.
+    /// </summary>
+    public PresetMap? SelectedMap
+    {
+        get => _selectedMap;
+        set
+        {
+            if (value is null || _isSettingMaps || value.Id == _selectedMap?.Id)
+                return;
+            _ = ChooseMapAsync(value);
+        }
+    }
+
+    /// <summary>Id do mapa em uso (novos marcadores entram nele).</summary>
+    public Guid? CurrentMapId => _selectedMap?.Id;
+
+    public bool HasMaps => _presetMapRepository is not null && CurrentTrack is not null;
+
+    public AsyncRelayCommand NewMapCommand { get; }
+    public AsyncRelayCommand DuplicateMapCommand { get; }
+    public AsyncRelayCommand RenameMapCommand { get; }
+    public AsyncRelayCommand DeleteMapCommand { get; }
 
     public IEnumerable<SyncMode> SyncModes => Enum.GetValues<SyncMode>();
 
@@ -30,6 +63,8 @@ public sealed class SyncMappingViewModel : ViewModelBase
         {
             if (SetProperty(ref _currentTrack, value))
             {
+                OnPropertyChanged(nameof(HasMaps));
+                RaiseMapCommandsChanged();
                 _ = LoadTrackMappingsAsync(value?.Id ?? Guid.Empty);
             }
         }
@@ -69,13 +104,14 @@ public sealed class SyncMappingViewModel : ViewModelBase
     /// </summary>
     public event EventHandler? MappingsReloaded;
 
-    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, IUserInteractionService interactionService, PlayerViewModel playerViewModel, IWaveformService? waveformService = null)
+    public SyncMappingViewModel(IAudioEngine audioEngine, ISyncEngine syncEngine, IMappingRepository mappingRepository, IUserInteractionService interactionService, PlayerViewModel playerViewModel, IWaveformService? waveformService = null, IPresetMapRepository? presetMapRepository = null)
     {
         _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
         _syncEngine = syncEngine ?? throw new ArgumentNullException(nameof(syncEngine));
         _mappingRepository = mappingRepository ?? throw new ArgumentNullException(nameof(mappingRepository));
         _interactionService = interactionService ?? throw new ArgumentNullException(nameof(interactionService));
         _playerViewModel = playerViewModel ?? throw new ArgumentNullException(nameof(playerViewModel));
+        _presetMapRepository = presetMapRepository;
         _currentMode = _syncEngine.CurrentMode;
 
         _playerViewModel.PropertyChanged += OnPlayerPropertyChanged;
@@ -83,6 +119,10 @@ public sealed class SyncMappingViewModel : ViewModelBase
         CaptureQuickTimestampCommand = new AsyncRelayCommand(CaptureQuickTimestampAsync);
         AddInitialPresetCommand = new AsyncRelayCommand(AddInitialPresetAsync);
         DeleteEventCommand = new AsyncRelayCommand(p => DeleteEventAsync((MappingEvent?)p));
+        NewMapCommand = new AsyncRelayCommand(() => CreateMapAsync(copyCurrent: false), () => HasMaps);
+        DuplicateMapCommand = new AsyncRelayCommand(() => CreateMapAsync(copyCurrent: true), () => HasMaps && _selectedMap is not null);
+        RenameMapCommand = new AsyncRelayCommand(RenameMapAsync, () => HasMaps && _selectedMap is not null);
+        DeleteMapCommand = new AsyncRelayCommand(DeleteMapAsync, () => HasMaps && Maps.Count > 1);
 
         Timeline = new TimelineEditorViewModel(this, _mappingRepository, _interactionService, _playerViewModel, waveformService);
     }
@@ -91,7 +131,7 @@ public sealed class SyncMappingViewModel : ViewModelBase
     /// Recarrega os mapeamentos da faixa atual (repositório → SyncEngine → coleção Events).
     /// Usado após qualquer alteração persistida (Quick Mapping ou Timeline Editor).
     /// </summary>
-    public Task ReloadMappingsAsync() => LoadTrackMappingsAsync(CurrentTrack?.Id ?? Guid.Empty);
+    public Task ReloadMappingsAsync() => LoadTrackMappingsAsync(CurrentTrack?.Id ?? Guid.Empty, keepSelectedMap: true);
 
     public void UpdateSyncPosition()
     {
@@ -105,39 +145,192 @@ public sealed class SyncMappingViewModel : ViewModelBase
         {
             CurrentTrack = _playerViewModel.CurrentTrack;
         }
+        else if (e.PropertyName == nameof(PlayerViewModel.QueuePresetMapName) && CurrentTrack is not null)
+        {
+            // A setlist passou a pedir outro mapa (ou a fila deixou de ser de setlist).
+            _ = LoadTrackMappingsAsync(CurrentTrack.Id);
+        }
     }
 
-    private async Task LoadTrackMappingsAsync(Guid trackId)
+    /// <summary>
+    /// Recarrega mapas e eventos (repositório → SyncEngine → coleções). Com
+    /// <paramref name="mapId"/>, fica nesse mapa; senão escolhe o pedido pela setlist ou o ativo da
+    /// música; com <paramref name="keepSelectedMap"/>, fica no mapa em uso (lido já dentro da fila,
+    /// depois das cargas anteriores). As cargas rodam uma de cada vez: a última pedida é a que vale.
+    /// </summary>
+    private async Task LoadTrackMappingsAsync(Guid trackId, Guid? mapId = null, bool keepSelectedMap = false)
     {
-        Events.Clear();
-        if (trackId == Guid.Empty)
+        await _loadGate.WaitAsync();
+        try
         {
+            if (mapId is null && keepSelectedMap)
+                mapId = _selectedMap?.Id;
+
+            if (trackId == Guid.Empty)
+            {
+                Events.Clear();
+                SetMaps([], null);
+                MappingsReloaded?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
+            IReadOnlyList<PresetMap> maps = [];
+            PresetMap? map = null;
+            if (_presetMapRepository is not null)
+            {
+                maps = await _presetMapRepository.EnsureMapsAsync(trackId);
+                map = (mapId is { } id ? maps.FirstOrDefault(m => m.Id == id) : null)
+                      ?? PresetMap.ChooseForPlayback(maps, _playerViewModel.QueuePresetMapName);
+            }
+
+            IReadOnlyList<MappingEvent> mappings;
+            if (map is not null)
+            {
+                await _syncEngine.LoadMapAsync(trackId, map.Id);
+                mappings = await _mappingRepository.GetByMapIdAsync(map.Id);
+            }
+            else
+            {
+                await _syncEngine.LoadTrackMappingsAsync(trackId);
+                mappings = await _mappingRepository.GetByTrackIdAsync(trackId);
+            }
+
+            SetMaps(maps, map);
+            Events.Clear();
+            foreach (var m in mappings.OrderBy(m => m.TimestampMs))
+            {
+                Events.Add(m);
+            }
+
+            // Avaliar posição atual imediatamente após recarregar mapeamentos
+            // para que o preset recém-adicionado seja enviado se estiver na posição atual
+            _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
+
+            // O SyncEngine pode ter rebaixado Automatic → Rehearsal (ex.: preset de 00:00 removido/movido,
+            // ou um mapa novo ainda vazio). Mantém o ComboBox de modo coerente com o estado real do motor.
+            if (_currentMode != _syncEngine.CurrentMode)
+            {
+                _currentMode = _syncEngine.CurrentMode;
+                OnPropertyChanged(nameof(CurrentMode));
+            }
+
+            UpdateSnapshot();
             MappingsReloaded?.Invoke(this, EventArgs.Empty);
-            return;
         }
-
-        await _syncEngine.LoadTrackMappingsAsync(trackId);
-        var mappings = await _mappingRepository.GetByTrackIdAsync(trackId);
-        foreach (var m in mappings.OrderBy(m => m.TimestampMs))
+        finally
         {
-            Events.Add(m);
+            _loadGate.Release();
         }
-        
-        // Avaliar posição atual imediatamente após recarregar mapeamentos
-        // para que o preset recém-adicionado seja enviado se estiver na posição atual
-        _syncEngine.UpdatePosition(_audioEngine.CurrentPositionMs);
-
-        // O SyncEngine pode ter rebaixado Automatic → Rehearsal (ex.: preset de 00:00 removido/movido).
-        // Mantém o ComboBox de modo coerente com o estado real do motor.
-        if (_currentMode != _syncEngine.CurrentMode)
-        {
-            _currentMode = _syncEngine.CurrentMode;
-            OnPropertyChanged(nameof(CurrentMode));
-        }
-
-        UpdateSnapshot();
-        MappingsReloaded?.Invoke(this, EventArgs.Empty);
     }
+
+    private void SetMaps(IReadOnlyList<PresetMap> maps, PresetMap? selected)
+    {
+        _isSettingMaps = true;
+        try
+        {
+            Maps.Clear();
+            foreach (var m in maps) Maps.Add(m);
+            _selectedMap = selected is null ? null : Maps.FirstOrDefault(m => m.Id == selected.Id);
+            OnPropertyChanged(nameof(SelectedMap));
+            OnPropertyChanged(nameof(CurrentMapId));
+        }
+        finally
+        {
+            _isSettingMaps = false;
+        }
+        RaiseMapCommandsChanged();
+    }
+
+    private void RaiseMapCommandsChanged()
+    {
+        NewMapCommand.RaiseCanExecuteChanged();
+        DuplicateMapCommand.RaiseCanExecuteChanged();
+        RenameMapCommand.RaiseCanExecuteChanged();
+        DeleteMapCommand.RaiseCanExecuteChanged();
+    }
+
+    #region Mapas de presets
+
+    /// <summary>Usuário escolheu outro mapa na lista: passa a tocar e fica salvo na música.</summary>
+    public async Task ChooseMapAsync(PresetMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        if (_presetMapRepository is null || CurrentTrack is not { } track || map.TrackId != track.Id)
+            return;
+        await RunMapActionAsync(async () =>
+        {
+            await _presetMapRepository.SetActiveAsync(map.Id);
+            await LoadTrackMappingsAsync(track.Id, map.Id);
+        });
+    }
+
+    /// <summary>Novo mapa vazio, ou cópia do mapa atual (caminho rápido para criar o "Solo" a partir da "Base").</summary>
+    public async Task CreateMapAsync(bool copyCurrent)
+    {
+        if (_presetMapRepository is null || CurrentTrack is not { } track)
+            return;
+        var source = copyCurrent ? _selectedMap : null;
+        if (copyCurrent && source is null)
+            return;
+
+        var name = _interactionService.PromptForText(
+            Loc.T(copyCurrent ? "Dlg_PresetMapDuplicateTitle" : "Dlg_PresetMapNewTitle"),
+            copyCurrent ? Loc.T("Dlg_PresetMapDuplicatePrompt", source!.Name) : Loc.T("Dlg_PresetMapNewPrompt"),
+            copyCurrent ? Loc.T("PresetMap_CopyName", source!.Name) : string.Empty);
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        await RunMapActionAsync(async () =>
+        {
+            var created = await _presetMapRepository.CreateAsync(track.Id, name, source?.Id);
+            await _presetMapRepository.SetActiveAsync(created.Id);
+            await LoadTrackMappingsAsync(track.Id, created.Id);
+        });
+    }
+
+    public async Task RenameMapAsync()
+    {
+        if (_presetMapRepository is null || CurrentTrack is not { } track || _selectedMap is not { } map)
+            return;
+        var name = _interactionService.PromptForText(Loc.T("Dlg_PresetMapRenameTitle"), Loc.T("Dlg_PresetMapRenamePrompt", map.Name), map.Name);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim() == map.Name)
+            return;
+
+        await RunMapActionAsync(async () =>
+        {
+            await _presetMapRepository.RenameAsync(map.Id, name);
+            await LoadTrackMappingsAsync(track.Id, map.Id);
+        });
+    }
+
+    public async Task DeleteMapAsync()
+    {
+        if (_presetMapRepository is null || CurrentTrack is not { } track || _selectedMap is not { } map || Maps.Count <= 1)
+            return;
+        if (!_interactionService.Confirm(Loc.T("Dlg_PresetMapDeleteTitle"), Loc.T("Dlg_PresetMapDeleteText", map.Name, Events.Count)))
+            return;
+
+        await RunMapActionAsync(async () =>
+        {
+            await _presetMapRepository.DeleteAsync(map.Id);
+            await LoadTrackMappingsAsync(track.Id);
+        });
+    }
+
+    /// <summary>Erros esperados (nome repetido, vazio ou longo demais) viram mensagem, não exceção.</summary>
+    private async Task RunMapActionAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is DuplicateEntityException or ArgumentException or InvalidOperationException or EntityNotFoundException)
+        {
+            _interactionService.ShowError(Loc.T("Dlg_PresetMapErrorTitle"), ex.Message);
+        }
+    }
+
+    #endregion
 
     private void UpdateSnapshot()
     {
@@ -161,9 +354,9 @@ public sealed class SyncMappingViewModel : ViewModelBase
         if (selection is null) return; // Usuário cancelou
 
         var (bank, position) = selection.Value;
-        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, pos, MidiActionType.ProgramChange, bank, position);
+        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, pos, MidiActionType.ProgramChange, bank, position, CurrentMapId);
         await _mappingRepository.AddAsync(newEvent);
-        await LoadTrackMappingsAsync(CurrentTrack.Id);
+        await ReloadMappingsAsync();
     }
 
     private static string FormatTime(long ms)
@@ -178,15 +371,15 @@ public sealed class SyncMappingViewModel : ViewModelBase
         // Verificar se já existe
         if (Events.Any(e => e.TimestampMs == 0)) return;
 
-        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, 0, MidiActionType.ProgramChange, 1, 1);
+        var newEvent = new MappingEvent(Guid.NewGuid(), CurrentTrack.Id, 0, MidiActionType.ProgramChange, 1, 1, CurrentMapId);
         await _mappingRepository.AddAsync(newEvent);
-        await LoadTrackMappingsAsync(CurrentTrack.Id);
+        await ReloadMappingsAsync();
     }
 
     private async Task DeleteEventAsync(MappingEvent? mappingEvent)
     {
         if (mappingEvent == null || CurrentTrack == null) return;
         await _mappingRepository.DeleteAsync(mappingEvent.Id);
-        await LoadTrackMappingsAsync(CurrentTrack.Id);
+        await ReloadMappingsAsync();
     }
 }

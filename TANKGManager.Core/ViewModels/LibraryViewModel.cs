@@ -14,6 +14,7 @@ public sealed class LibraryViewModel : ViewModelBase
 {
     private readonly ITrackRepository _trackRepository;
     private readonly ISetlistRepository _setlistRepository;
+    private readonly IPresetMapRepository? _presetMapRepository;
     private readonly ITrackImportService _trackImportService;
     private readonly ILibraryIntegrityService _integrityService;
     private readonly IUserInteractionService _interactionService;
@@ -206,6 +207,9 @@ public sealed class LibraryViewModel : ViewModelBase
     public AsyncRelayCommand SetSetlistStartOnBackingCommand { get; }
     public AsyncRelayCommand SetSetlistStartOnOriginalCommand { get; }
 
+    /// <summary>Botão direito na setlist → "Mapa de presets...": escolha opcional de um mapa pelo nome.</summary>
+    public AsyncRelayCommand SetSetlistPresetMapCommand { get; }
+
     private AudioSourceMode _defaultBackingMode = AudioSourceMode.Backing;
     private Guid? _playingSetlistId;
 
@@ -232,8 +236,10 @@ public sealed class LibraryViewModel : ViewModelBase
         IUserInteractionService interactionService,
         PlayerViewModel playerViewModel,
         IAlbumArtService? albumArtService = null,
-        IBackingTrackService? backingService = null)
+        IBackingTrackService? backingService = null,
+        IPresetMapRepository? presetMapRepository = null)
     {
+        _presetMapRepository = presetMapRepository;
         _trackRepository = trackRepository ?? throw new ArgumentNullException(nameof(trackRepository));
         _setlistRepository = setlistRepository ?? throw new ArgumentNullException(nameof(setlistRepository));
         _trackImportService = trackImportService ?? throw new ArgumentNullException(nameof(trackImportService));
@@ -296,6 +302,7 @@ public sealed class LibraryViewModel : ViewModelBase
         RebuildTuningFilterOptions();
         SetSetlistStartOnBackingCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Backing));
         SetSetlistStartOnOriginalCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Original));
+        SetSetlistPresetMapCommand = new AsyncRelayCommand(p => SetSetlistPresetMapAsync(p as SetlistItemViewModel));
         MoveTrackUpInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, -1));
         MoveTrackDownInSetlistCommand = new AsyncRelayCommand(p => MoveTrackInSetlistAsync(p as TrackItemViewModel, 1));
         RemoveTrackFromSetlistCommand = new AsyncRelayCommand(p => RemoveTrackFromSetlistAsync(p as TrackItemViewModel));
@@ -307,7 +314,7 @@ public sealed class LibraryViewModel : ViewModelBase
                 // Tocando de uma setlist, as backings começam como ela mandar.
                 var setlist = NavigationMode == LibraryNavigationMode.Setlist ? SelectedSetlist : null;
                 _playingSetlistId = setlist?.Id;
-                _ = PlayerViewModel.PlayTrackAsync(item.Track, GetPlaybackContext(item), setlist?.BackingStartMode);
+                _ = PlayerViewModel.PlayTrackAsync(item.Track, GetPlaybackContext(item), setlist?.BackingStartMode, setlist?.PresetMapName);
             }
         });
 
@@ -735,6 +742,48 @@ public sealed class LibraryViewModel : ViewModelBase
 
         var modeName = Loc.T(mode == AudioSourceMode.Backing ? "Settings_BackingStartBacking" : "Settings_BackingStartOriginal");
         StatusMessage = Loc.T("Status_SetlistBackingStart", setlist.Name, modeName);
+    }
+
+    /// <summary>
+    /// Opcional: a setlist pede um mapa de presets pelo nome (ex.: "Base"). Músicas sem um mapa com
+    /// esse nome usam o próprio mapa escolhido. Se a setlist estiver tocando, vale na hora.
+    /// </summary>
+    public async Task SetSetlistPresetMapAsync(SetlistItemViewModel? setlist)
+    {
+        if (setlist is null)
+            return;
+
+        var names = _presetMapRepository is null ? [] : await _presetMapRepository.GetAllNamesAsync();
+        var options = new List<string> { Loc.T("Setlist_PresetMapEachSong") };
+        options.AddRange(names);
+        if (setlist.PresetMapName is { } current && !names.Any(n => PresetMap.IsSameName(n, current)))
+            options.Add(current); // nome que nenhuma música tem mais: continua visível
+
+        var selectedIndex = setlist.PresetMapName is null
+            ? 0
+            : Math.Max(0, options.FindIndex(1, o => PresetMap.IsSameName(o, setlist.PresetMapName)));
+        var index = _interactionService.PromptForChoice(
+            Loc.T("Dlg_SetlistPresetMapTitle", setlist.Name),
+            Loc.T("Dlg_SetlistPresetMapPrompt"),
+            options,
+            selectedIndex);
+        if (index is not { } chosenIndex || chosenIndex < 0 || chosenIndex >= options.Count)
+            return;
+
+        var chosen = chosenIndex == 0 ? null : options[chosenIndex];
+        var existing = await _setlistRepository.GetByIdAsync(setlist.Id);
+        if (existing is null)
+            return;
+
+        await _setlistRepository.UpdateAsync(existing.WithPresetMapName(chosen));
+        setlist.PresetMapName = chosen;
+
+        if (_playingSetlistId == setlist.Id)
+            PlayerViewModel.QueuePresetMapName = chosen;
+
+        StatusMessage = chosen is null
+            ? Loc.T("Status_SetlistPresetMapEachSong", setlist.Name)
+            : Loc.T("Status_SetlistPresetMap", setlist.Name, chosen);
     }
 
     public async Task DeleteSetlistAsync(Guid setlistId)

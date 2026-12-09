@@ -47,6 +47,14 @@ public sealed class LibraryViewModelTests : IDisposable
             return NextBackingAction;
         }
         public string? PromptForText(string title, string message, string initialValue = "") => NextPromptText;
+        public int? NextChoice { get; set; }
+        public List<IReadOnlyList<string>> ChoiceQuestions { get; } = [];
+        public int? PromptForChoice(string title, string message, IReadOnlyList<string> options, int selectedIndex)
+        {
+            ChoiceQuestions.Add(options);
+            return NextChoice;
+        }
+
         public TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions)
         {
             TuningQuestions.Add((currentTuning, suggestions));
@@ -231,6 +239,64 @@ public sealed class LibraryViewModelTests : IDisposable
             await vm.CreateSetlistByNameAsync("Show");
             vm.SelectedSetlist = vm.Setlists[0];
             Assert.False(vm.IsTuningFilterVisible);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SetlistMenu_PresetMapByName_IsOptionalAndReachesThePlayer()
+    {
+        var db = new TempSqliteDatabase();
+        await db.InitializeAsync();
+        try
+        {
+            var trackRepo = new SqliteTrackRepository(db.ConnectionFactory);
+            var setlistRepo = new SqliteSetlistRepository(db.ConnectionFactory);
+            var mapRepo = new SqlitePresetMapRepository(db.ConnectionFactory);
+            var hasher = new Sha256FileHasher();
+            var interaction = new FakeUserInteractionService();
+            var player = new PlayerViewModel(new Moq.Mock<IAudioEngine>().Object);
+            var vm = new LibraryViewModel(trackRepo, setlistRepo,
+                new TrackImportService(trackRepo, new TagLibAudioMetadataReader(), hasher),
+                new LibraryIntegrityService(trackRepo, hasher), interaction, player,
+                presetMapRepository: mapRepo);
+            await vm.LoadAsync();
+
+            var wav = Path.Combine(_tempDir, "Song.wav");
+            TestWavGenerator.CreateSilentWav(wav, 300);
+            interaction.NextImportPath = wav;
+            await vm.ImportTrackAsync();
+            var song = vm.DisplayedTracks[0].Track;
+            await mapRepo.CreateAsync(song.Id, "Solo");
+            await vm.CreateSetlistByNameAsync("Show");
+            var show = vm.Setlists[0];
+
+            // Opções: "cada música" + os nomes de mapas da biblioteca.
+            interaction.NextChoice = 2; // "Solo"
+            await vm.SetSetlistPresetMapAsync(show);
+            Assert.Equal(Loc.T("Setlist_PresetMapEachSong"), interaction.ChoiceQuestions[0][0]);
+            Assert.Equal("Solo", interaction.ChoiceQuestions[0][2]);
+            Assert.Equal("Solo", show.PresetMapName);
+            Assert.Equal("Solo", (await setlistRepo.GetByIdAsync(show.Id))!.PresetMapName);
+
+            // Tocar da setlist leva o nome para o player; tocar fora dela, não.
+            vm.SelectedSetlist = show;
+            await vm.AddTrackToSetlistAsync(show.Id, song.Id);
+            vm.PlayTrackCommand.Execute(vm.DisplayedTracks[0]);
+            Assert.Equal("Solo", player.QueuePresetMapName);
+
+            // Cancelar não muda; "cada música" limpa (e vale na hora para a setlist que está tocando).
+            interaction.NextChoice = null;
+            await vm.SetSetlistPresetMapAsync(show);
+            Assert.Equal("Solo", show.PresetMapName);
+            interaction.NextChoice = 0;
+            await vm.SetSetlistPresetMapAsync(show);
+            Assert.Null(show.PresetMapName);
+            Assert.Null(player.QueuePresetMapName);
+            Assert.Null((await setlistRepo.GetByIdAsync(show.Id))!.PresetMapName);
         }
         finally
         {

@@ -70,6 +70,10 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
   - **Ensaio:** mostra os marcadores, mas não envia nada para a pedaleira.
   - **Desativado:** só toca a música.
 
+**Vários mapas de presets por música.** Uma música pode ter mais de uma linha do tempo de presets, por exemplo "Base" e "Solo". No cabeçalho da timeline, escolha o mapa em **Mapa:**; é ele que vai para a pedaleira, e a escolha fica salva na música. O botão **Mapas ▾** cria, duplica, renomeia ou exclui mapas. **Duplicar** é o caminho rápido para criar o "Solo" a partir da "Base": todos os presets são copiados e você só muda os trechos diferentes.
+
+**Opcional: um mapa por setlist.** A maioria das pessoas não precisa disso. Se quiser, clique com o botão direito na setlist → **Mapa de presets...** e escolha um nome de mapa (ex.: "Base"). Tocando essa setlist, as músicas que têm um mapa com esse nome usam esse mapa; as outras usam o mapa escolhido nelas. Escolha "O mapa escolhido em cada música" para desligar.
+
 ### 7. Backing tracks (tocar sem a guitarra)
 - Vincule uma versão da música **sem guitarra** (por exemplo, baixada do YouTube) pelo **botão direito → Backing track...**. Formatos aceitos: MP3, M4A, WAV e FLAC. Arquivos WEBM/OPUS precisam ser convertidos para MP3 antes.
 - Músicas com backing mostram o selo **BT**. No player, a chave **Original | Backing** troca o áudio na hora, e a escolha fica salva naquela música.

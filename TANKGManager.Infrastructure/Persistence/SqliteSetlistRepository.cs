@@ -27,13 +27,14 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO Setlists (Id, Name, CreatedAt, BackingStartMode)
-            VALUES ($id, $name, $createdAt, $backingStart);
+            INSERT INTO Setlists (Id, Name, CreatedAt, BackingStartMode, PresetMapName)
+            VALUES ($id, $name, $createdAt, $backingStart, $presetMap);
             """;
         cmd.Parameters.AddWithValue("$id", setlist.Id.ToString());
         cmd.Parameters.AddWithValue("$name", setlist.Name);
         cmd.Parameters.AddWithValue("$createdAt", setlist.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$backingStart", BackingStartToDb(setlist.BackingStartMode));
+        cmd.Parameters.AddWithValue("$presetMap", (object?)setlist.PresetMapName ?? DBNull.Value);
 
         try
         {
@@ -50,7 +51,7 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
     {
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Name, CreatedAt, BackingStartMode FROM Setlists WHERE Id = $id;";
+        cmd.CommandText = "SELECT Id, Name, CreatedAt, BackingStartMode, PresetMapName FROM Setlists WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", id.ToString());
 
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -63,7 +64,7 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
     {
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Name, CreatedAt, BackingStartMode FROM Setlists ORDER BY Name COLLATE NOCASE;";
+        cmd.CommandText = "SELECT Id, Name, CreatedAt, BackingStartMode, PresetMapName FROM Setlists ORDER BY Name COLLATE NOCASE;";
 
         var setlists = new List<Setlist>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -85,13 +86,15 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
             UPDATE Setlists
             SET Name = $name,
                 CreatedAt = $createdAt,
-                BackingStartMode = $backingStart
+                BackingStartMode = $backingStart,
+                PresetMapName = $presetMap
             WHERE Id = $id;
             """;
         cmd.Parameters.AddWithValue("$id", setlist.Id.ToString());
         cmd.Parameters.AddWithValue("$name", setlist.Name);
         cmd.Parameters.AddWithValue("$createdAt", setlist.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$backingStart", BackingStartToDb(setlist.BackingStartMode));
+        cmd.Parameters.AddWithValue("$presetMap", (object?)setlist.PresetMapName ?? DBNull.Value);
 
         try
         {
@@ -310,7 +313,8 @@ public sealed class SqliteSetlistRepository : ISetlistRepository
             id: Guid.Parse(reader.GetString(0)),
             name: reader.GetString(1),
             createdAt: DateTimeOffset.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            backingStartMode: reader.IsDBNull(3) ? null : (AudioSourceMode)reader.GetInt32(3));
+            backingStartMode: reader.IsDBNull(3) ? null : (AudioSourceMode)reader.GetInt32(3),
+            presetMapName: reader.IsDBNull(4) ? null : reader.GetString(4));
     }
 
     private static object BackingStartToDb(AudioSourceMode? mode) => mode is { } m ? (int)m : DBNull.Value;
