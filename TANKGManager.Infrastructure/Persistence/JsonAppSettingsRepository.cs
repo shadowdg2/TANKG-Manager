@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using TANKGManager.Core.Localization;
 using TANKGManager.Core.Models;
 using TANKGManager.Core.Repositories;
@@ -60,7 +61,16 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
                 ? parsedTheme
                 : AppTheme.Dark;
 
-            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language, backingStart, albumZoom, theme);
+            // Contagem antes do play: cada chave ausente usa o padrão (geral desligada, momentos marcados).
+            var countIn = new CountInOptions(
+                dto.CountInEnabled ?? CountInOptions.Default.Enabled,
+                dto.CountInOnStart ?? CountInOptions.Default.OnStart,
+                dto.CountInOnAutoAdvance ?? CountInOptions.Default.OnAutoAdvance,
+                dto.CountInOnResume ?? CountInOptions.Default.OnResume);
+
+            return new AppSettings(accent, volume, midi, dto.ExclusiveMode ?? false, language, backingStart, albumZoom, theme,
+                countIn == CountInOptions.Default ? null : countIn, // padrão = null, como num AppSettings novo
+                dto.ShowBpm ?? true);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -113,7 +123,12 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
                 Language = settings.Language,
                 BackingStartMode = settings.BackingStartMode.ToString(),
                 AlbumZoom = Math.Round(AlbumGridLayout.ClampZoom(settings.AlbumZoom), 3),
-                Theme = AppThemes.Normalize(settings.Theme).ToString()
+                Theme = AppThemes.Normalize(settings.Theme).ToString(),
+                CountInEnabled = settings.CountInOrDefault.Enabled,
+                CountInOnStart = settings.CountInOrDefault.OnStart,
+                CountInOnAutoAdvance = settings.CountInOrDefault.OnAutoAdvance,
+                CountInOnResume = settings.CountInOrDefault.OnResume,
+                ShowBpm = settings.ShowBpm
             }, Options);
         }
         File.Move(temp, _filePath, overwrite: true);
@@ -129,5 +144,37 @@ public sealed class JsonAppSettingsRepository : IAppSettingsRepository
         public string? BackingStartMode { get; set; }
         public double? AlbumZoom { get; set; }
         public string? Theme { get; set; }
+        [JsonConverter(typeof(LenientBoolConverter))]
+        public bool? CountInEnabled { get; set; }
+        [JsonConverter(typeof(LenientBoolConverter))]
+        public bool? CountInOnStart { get; set; }
+        [JsonConverter(typeof(LenientBoolConverter))]
+        public bool? CountInOnAutoAdvance { get; set; }
+        [JsonConverter(typeof(LenientBoolConverter))]
+        public bool? CountInOnResume { get; set; }
+        [JsonConverter(typeof(LenientBoolConverter))]
+        public bool? ShowBpm { get; set; }
+    }
+
+    /// <summary>Opção liga/desliga: qualquer coisa que não seja true/false vira "não informado" (usa o padrão).</summary>
+    private sealed class LenientBoolConverter : JsonConverter<bool?>
+    {
+        public override bool? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.True: return true;
+                case JsonTokenType.False: return false;
+                default:
+                    reader.Skip();
+                    return null;
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, bool? value, JsonSerializerOptions options)
+        {
+            if (value is { } v) writer.WriteBooleanValue(v);
+            else writer.WriteNullValue();
+        }
     }
 }

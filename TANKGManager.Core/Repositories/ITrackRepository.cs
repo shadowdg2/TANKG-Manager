@@ -17,4 +17,7 @@ public interface ITrackRepository
 
     /// <summary>Mesma afinação para várias músicas (null = sem afinação), numa transação.</summary>
     Task SetTuningAsync(IReadOnlyCollection<Guid> trackIds, string? tuning, CancellationToken cancellationToken = default);
+
+    /// <summary>Grava o BPM (null = sem BPM) e a escolha de contagem antes do play de uma música.</summary>
+    Task SetBpmAsync(Guid trackId, double? bpm, CountInMode countInMode, CancellationToken cancellationToken = default);
 }

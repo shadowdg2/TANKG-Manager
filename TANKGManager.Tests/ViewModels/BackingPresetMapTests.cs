@@ -123,7 +123,7 @@ public sealed class BackingPresetMapTests : IAsyncLifetime
             }
 
             await db.InitializeAsync();
-            Assert.Equal(7, await db.Initializer.GetSchemaVersionAsync());
+            Assert.Equal(DatabaseInitializer.LatestSchemaVersion, await db.Initializer.GetSchemaVersionAsync());
             var map = Assert.Single(await new SqlitePresetMapRepository(db.ConnectionFactory).EnsureMapsAsync(trackId));
             Assert.Equal(("Base", true, false, false), (map.Name, map.IsActive, map.FollowsBacking, map.IsActiveForBacking));
             Assert.Equal(4, Assert.Single(await new SqliteMappingRepository(db.ConnectionFactory).GetByMapIdAsync(mapId)).Bank);

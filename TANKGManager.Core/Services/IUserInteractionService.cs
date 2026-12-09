@@ -30,6 +30,12 @@ public interface IUserInteractionService
     /// </summary>
     TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions);
     string? PromptForText(string title, string message, string initialValue = "");
+
+    /// <summary>
+    /// Diálogo "BPM..." (8B), ligado ao <paramref name="editor"/>: campo do BPM, Detectar, ½, ×2 e a
+    /// contagem desta música. true = confirmou (os valores ficam no editor); false = cancelou.
+    /// </summary>
+    bool EditBpm(string title, BpmEditorViewModel editor);
     SetlistItemViewModel? PickSetlist(IReadOnlyList<SetlistItemViewModel> setlists, string trackTitle);
     bool Confirm(string title, string message);
 

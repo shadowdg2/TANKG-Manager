@@ -27,8 +27,8 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO Tracks (Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning)
-            VALUES ($id, $filePath, $fileHash, $title, $artist, $album, $trackNumber, $durationMs, $isOffline, $addedAt, $tuning);
+            INSERT INTO Tracks (Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, Bpm, CountInMode)
+            VALUES ($id, $filePath, $fileHash, $title, $artist, $album, $trackNumber, $durationMs, $isOffline, $addedAt, $tuning, $bpm, $countInMode);
             """;
         BindTrackParameters(cmd, track);
 
@@ -49,7 +49,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, Bpm, CountInMode
             FROM Tracks
             WHERE Id = $id;
             """;
@@ -69,7 +69,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, Bpm, CountInMode
             FROM Tracks
             WHERE FilePath = $filePath;
             """;
@@ -89,7 +89,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, Bpm, CountInMode
             FROM Tracks
             WHERE FileHash = $fileHash;
             """;
@@ -106,7 +106,7 @@ public sealed class SqliteTrackRepository : ITrackRepository
         await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning
+            SELECT Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, Bpm, CountInMode
             FROM Tracks
             ORDER BY Artist COLLATE NOCASE, Album COLLATE NOCASE, COALESCE(TrackNumber, 2147483647), Title COLLATE NOCASE;
             """;
@@ -138,7 +138,9 @@ public sealed class SqliteTrackRepository : ITrackRepository
                 DurationMs = $durationMs,
                 IsOffline = $isOffline,
                 AddedAt = $addedAt,
-                Tuning = $tuning
+                Tuning = $tuning,
+                Bpm = $bpm,
+                CountInMode = $countInMode
             WHERE Id = $id;
             """;
         BindTrackParameters(cmd, track);
@@ -178,6 +180,8 @@ public sealed class SqliteTrackRepository : ITrackRepository
         cmd.Parameters.AddWithValue("$isOffline", track.IsOffline ? 1 : 0);
         cmd.Parameters.AddWithValue("$addedAt", track.AddedAt.ToString("O", CultureInfo.InvariantCulture));
         cmd.Parameters.AddWithValue("$tuning", (object?)track.Tuning ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$bpm", (object?)track.Bpm ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$countInMode", (int)track.CountInMode);
     }
 
     private static Track MapTrack(SqliteDataReader reader)
@@ -193,7 +197,9 @@ public sealed class SqliteTrackRepository : ITrackRepository
             durationMs: reader.GetInt64(7),
             isOffline: reader.GetInt32(8) != 0,
             addedAt: DateTimeOffset.Parse(reader.GetString(9), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-            tuning: reader.IsDBNull(10) ? null : reader.GetString(10));
+            tuning: reader.IsDBNull(10) ? null : reader.GetString(10),
+            bpm: reader.IsDBNull(11) ? null : reader.GetDouble(11),
+            countInMode: (CountInMode)reader.GetInt32(12));
     }
 
     /// <summary>
@@ -219,5 +225,19 @@ public sealed class SqliteTrackRepository : ITrackRepository
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Grava o BPM e a escolha de contagem de uma música (botão direito → BPM...).</summary>
+    public async Task SetBpmAsync(Guid trackId, double? bpm, CountInMode countInMode, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE Tracks SET Bpm = $bpm, CountInMode = $countInMode WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$bpm", (object?)CountIn.NormalizeBpm(bpm) ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$countInMode", (int)(Enum.IsDefined(countInMode) ? countInMode : CountInMode.FollowGeneral));
+        cmd.Parameters.AddWithValue("$id", trackId.ToString());
+        var affected = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (affected == 0)
+            throw new EntityNotFoundException($"Música '{trackId}' não encontrada.");
     }
 }

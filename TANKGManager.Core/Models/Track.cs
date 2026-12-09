@@ -21,6 +21,12 @@ public sealed class Track
     /// <summary>Afinação da guitarra (ex.: "Drop D"); null = não definida.</summary>
     public string? Tuning { get; }
 
+    /// <summary>Andamento em batidas por minuto (30–300, uma casa decimal); null = não definido.</summary>
+    public double? Bpm { get; }
+
+    /// <summary>Contagem antes do play nesta música: segue o geral, sempre ou nunca.</summary>
+    public CountInMode CountInMode { get; }
+
     public Track(
         Guid id,
         string filePath,
@@ -32,7 +38,9 @@ public sealed class Track
         long durationMs,
         bool isOffline,
         DateTimeOffset addedAt,
-        string? tuning = null)
+        string? tuning = null,
+        double? bpm = null,
+        CountInMode countInMode = CountInMode.FollowGeneral)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("O Id da música não pode ser vazio.", nameof(id));
@@ -58,8 +66,13 @@ public sealed class Track
         IsOffline = isOffline;
         AddedAt = addedAt;
         Tuning = GuitarTuning.Normalize(tuning);
+        Bpm = CountIn.NormalizeBpm(bpm);
+        CountInMode = Enum.IsDefined(countInMode) ? countInMode : CountInMode.FollowGeneral;
     }
 
     public Track WithTuning(string? tuning) =>
-        new(Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, tuning);
+        new(Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, tuning, Bpm, CountInMode);
+
+    public Track WithBpm(double? bpm, CountInMode countInMode) =>
+        new(Id, FilePath, FileHash, Title, Artist, Album, TrackNumber, DurationMs, IsOffline, AddedAt, Tuning, bpm, countInMode);
 }

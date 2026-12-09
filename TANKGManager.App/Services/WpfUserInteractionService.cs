@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using Microsoft.Win32;
 using TANKGManager.Core.Models;
@@ -110,6 +112,111 @@ public sealed class WpfUserInteractionService : IUserInteractionService
         dialog.Content = root;
         dialog.ShowDialog();
         return result;
+    }
+
+    public bool EditBpm(string title, BpmEditorViewModel editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+
+        var dialog = CreateDarkDialog(title, minWidth: 460);
+        dialog.DataContext = editor;
+        var root = CreateRoot();
+        root.Children.Add(CreateMessage(Loc.T("Dlg_BpmPrompt")));
+
+        // Linha do BPM: campo + Detectar + ½ + ×2 + Limpar
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var bpmBox = new TextBox
+        {
+            Width = 90,
+            Height = 30,
+            FontSize = DialogFontSize,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        bpmBox.SetBinding(TextBox.TextProperty, new Binding(nameof(BpmEditorViewModel.BpmText))
+        {
+            Mode = BindingMode.TwoWay,
+            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+        });
+        row.Children.Add(bpmBox);
+        row.Children.Add(new TextBlock { Text = "BPM", FontSize = DialogFontSize, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 14, 0) });
+        row.Children.Add(CreateCommandButton(Loc.T("Bpm_Detect"), editor.DetectCommand, Loc.T("Tip_BpmDetect"), isPrimary: true));
+        row.Children.Add(CreateCommandButton("½", editor.HalveCommand, Loc.T("Tip_BpmHalve")));
+        row.Children.Add(CreateCommandButton("×2", editor.DoubleCommand, Loc.T("Tip_BpmDouble")));
+        row.Children.Add(CreateCommandButton(Loc.T("Bpm_Clear"), editor.ClearCommand, Loc.T("Tip_BpmClear")));
+        root.Children.Add(row);
+
+        var progress = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 0, 0, 6) };
+        progress.SetBinding(RangeBase.ValueProperty, new Binding(nameof(BpmEditorViewModel.DetectionProgress)) { Mode = BindingMode.OneWay });
+        progress.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(BpmEditorViewModel.IsDetecting)) { Converter = new BooleanToVisibilityConverter() });
+        progress.SetResourceReference(Control.ForegroundProperty, "AccentBrush");
+        progress.SetResourceReference(Control.BackgroundProperty, "ControlBackgroundBrush");
+        progress.BorderThickness = new Thickness(0);
+        root.Children.Add(progress);
+
+        root.Children.Add(CreateBoundHint(nameof(BpmEditorViewModel.Message)));
+        root.Children.Add(CreateBoundHint(nameof(BpmEditorViewModel.BarDurationDisplay)));
+
+        // Contagem desta música
+        var countInLabel = new TextBlock { Text = Loc.T("CountIn_TrackLabel"), FontSize = DialogFontSize, Margin = new Thickness(0, 10, 0, 6) };
+        root.Children.Add(countInLabel);
+        var countIn = new ComboBox
+        {
+            ItemsSource = editor.CountInModeOptions,
+            DisplayMemberPath = nameof(CountInModeOption.DisplayName),
+            SelectedValuePath = nameof(CountInModeOption.Mode),
+            Width = 260,
+            Height = 28,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        countIn.SetBinding(Selector.SelectedValueProperty, new Binding(nameof(BpmEditorViewModel.CountInMode)) { Mode = BindingMode.TwoWay });
+        root.Children.Add(countIn);
+        root.Children.Add(CreateHint(Loc.T("CountIn_TrackHelp")));
+
+        root.Children.Add(CreateButtonRow(dialog, Loc.T("Common_Confirm"), () =>
+        {
+            if (editor.IsValid) return true;
+            ShowError(Loc.T("Bpm_Label"), Loc.T("Bpm_OutOfRange", CountIn.MinBpm, CountIn.MaxBpm));
+            return false;
+        }));
+
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => { bpmBox.Focus(); bpmBox.SelectAll(); };
+        dialog.Closed += (_, _) => editor.CancelDetection();
+        return dialog.ShowDialog() == true;
+    }
+
+    private static Button CreateCommandButton(string text, System.Windows.Input.ICommand command, string toolTip, bool isPrimary = false)
+    {
+        var button = CreateDialogButton(text, isPrimary);
+        button.MinWidth = 0;
+        button.Height = 30;
+        button.Margin = new Thickness(0, 0, 6, 0);
+        button.Command = command;
+        button.ToolTip = toolTip;
+        return button;
+    }
+
+    /// <summary>Texto pequeno e discreto ligado a uma propriedade do editor (some quando vazio).</summary>
+    private static TextBlock CreateBoundHint(string path)
+    {
+        var hint = CreateHint(string.Empty);
+        hint.SetBinding(TextBlock.TextProperty, new Binding(path) { Mode = BindingMode.OneWay });
+        return hint;
+    }
+
+    private static TextBlock CreateHint(string text)
+    {
+        var hint = new TextBlock
+        {
+            Text = text,
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 460,
+            Margin = new Thickness(0, 2, 0, 2),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        return hint;
     }
 
     public TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions)

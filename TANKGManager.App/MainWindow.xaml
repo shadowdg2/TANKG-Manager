@@ -84,6 +84,9 @@
                         <MenuItem Header="{l:Tr Menu_Tuning}"
                                   Command="{Binding SetTrackTuningCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="{l:Tr Menu_Bpm}"
+                                  Command="{Binding SetTrackBpmCommand}"
+                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                         <Separator />
                         <MenuItem Header="{l:Tr Menu_Remove}"
                                   Command="{Binding RemoveTrackFromLibraryCommand}"
@@ -101,7 +104,7 @@
                         <ColumnDefinition Width="36" />
                         <ColumnDefinition Width="2*" />  <!-- capa + título/artista -->
                         <ColumnDefinition Width="1.3*" /> <!-- álbum -->
-                        <ColumnDefinition Width="65" />  <!-- duração -->
+                        <ColumnDefinition Width="Auto" />  <!-- duração (e BPM) -->
                         <ColumnDefinition Width="Auto" /> <!-- ações -->
                     </Grid.ColumnDefinitions>
 
@@ -151,7 +154,12 @@
                         <TextBlock Text="{l:Tr Badge_Offline}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource OfflineBadgeTextBrush}" />
                     </Border>
                     <TextBlock Grid.Column="3" Text="{Binding Album}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0" />
-                    <TextBlock Grid.Column="4" Text="{Binding DurationDisplay}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                    <!-- Duração, com o BPM à esquerda quando a opção está ligada (larguras fixas: as linhas ficam alinhadas) -->
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding BpmDisplay}" Width="66" TextAlignment="Right" Margin="0,0,10,0" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
+                                   Visibility="{Binding DataContext.PlayerViewModel.ShowBpm, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding DurationDisplay}" Width="45" TextAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
 
                     <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Ações da Biblioteca -->
@@ -528,6 +536,9 @@
                                                                             <MenuItem Header="{l:Tr Menu_Tuning}"
                                                                                       Command="{Binding SetTrackTuningCommand}"
                                                                                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                                            <MenuItem Header="{l:Tr Menu_Bpm}"
+                                                                                      Command="{Binding SetTrackBpmCommand}"
+                                                                                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                                                             <Separator />
                                                                             <MenuItem Header="{l:Tr Menu_Remove}"
                                                                                       Command="{Binding RemoveTrackFromLibraryCommand}"
@@ -544,7 +555,7 @@
                                                                             <ColumnDefinition Width="28" />
                                                                             <ColumnDefinition Width="34" />
                                                                             <ColumnDefinition Width="*" />
-                                                                            <ColumnDefinition Width="65" />
+                                                                            <ColumnDefinition Width="Auto" />
                                                                             <ColumnDefinition Width="Auto" />
                                                                         </Grid.ColumnDefinitions>
 
@@ -581,7 +592,12 @@
                                                                             </Border>
                                                                         </StackPanel>
 
-                                                                        <TextBlock Grid.Column="2" Text="{Binding DurationDisplay}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                                                                        <!-- Duração, com o BPM à esquerda quando a opção está ligada (larguras fixas: as linhas ficam alinhadas) -->
+                                                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0">
+                                                                            <TextBlock Text="{Binding BpmDisplay}" Width="66" TextAlignment="Right" Margin="0,0,10,0" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"
+                                                                                       Visibility="{Binding DataContext.PlayerViewModel.ShowBpm, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                                                                            <TextBlock Text="{Binding DurationDisplay}" Width="45" TextAlignment="Right" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                                        </StackPanel>
 
                                                                         <StackPanel Grid.Column="3" Orientation="Horizontal">
                                                                             <Button Content="{l:Tr Btn_AddToSetlist}"
@@ -821,7 +837,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="45" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="45" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="{Binding FormattedCurrentTime}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Center" />
                         
@@ -839,12 +855,19 @@
                                  Thumb.DragStarted="PlaybackSlider_DragStarted"
                                  Thumb.DragCompleted="PlaybackSlider_DragCompleted" />
                         
-                        <TextBlock Grid.Column="2" Text="{Binding FormattedTotalDuration}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FormattedTotalDuration}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" MinWidth="45" TextAlignment="Right" VerticalAlignment="Center" />
+                            <!-- BPM da música atual (8B), se ligado nas Configurações -->
+                            <TextBlock Text="{Binding CurrentBpmDisplay}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Grid>
                 </StackPanel>
 
                 <!-- Volume e Dispositivo (Direita) -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- Interruptor do clique (contagem antes do play): liga/desliga e grava na hora -->
+                    <ToggleButton IsChecked="{Binding IsCountInEnabled}" Content="{l:Tr Player_ClickSwitch}" ToolTip="{l:Tr Tip_ClickSwitch}"
+                                  Style="{StaticResource SwitchToggleStyle}" Margin="0,0,16,0" VerticalAlignment="Center" />
                     <!-- Chave Original | Backing: só aparece em músicas com backing track -->
                     <Border CornerRadius="4" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Margin="0,0,14,0" VerticalAlignment="Center"
                             ToolTip="{l:Tr Tip_AudioSource}"

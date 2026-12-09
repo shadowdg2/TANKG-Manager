@@ -55,6 +55,10 @@ public sealed class LibraryViewModelTests : IDisposable
             return NextChoice;
         }
 
+        /// <summary>Diálogo "BPM...": o teste mexe no editor e devolve se confirmou (padrão: cancelou).</summary>
+        public Func<BpmEditorViewModel, bool>? BpmEditor { get; set; }
+        public bool EditBpm(string title, BpmEditorViewModel editor) => BpmEditor?.Invoke(editor) ?? false;
+
         public TuningChoice? PromptForTuning(string title, string message, string? currentTuning, IReadOnlyList<string> suggestions)
         {
             TuningQuestions.Add((currentTuning, suggestions));
@@ -190,6 +194,20 @@ public sealed class LibraryViewModelTests : IDisposable
             // Música tocando recebe a afinação nova sem recarregar o áudio.
             var a = vm.DisplayedTracks.Single(t => t.Title == "A");
             await player.PlayTrackAsync(a.Track);
+
+            // BPM pelo botão direito: cancelar não muda nada; confirmar grava e avisa o player.
+            await vm.SetTrackBpmInteractiveAsync(a);
+            Assert.Null(player.CurrentTrack!.Bpm);
+            interaction.BpmEditor = editor =>
+            {
+                editor.BpmText = "132,5";
+                editor.CountInMode = CountInMode.Always;
+                return true;
+            };
+            await vm.SetTrackBpmInteractiveAsync(a);
+            Assert.Equal((132.5, CountInMode.Always), (player.CurrentTrack!.Bpm, player.CurrentTrack.CountInMode));
+            Assert.Equal(132.5, (await trackRepo.GetByFilePathAsync(paths[0]))!.Bpm);
+            interaction.BpmEditor = null;
 
             // Álbum inteiro em Drop D.
             interaction.NextTuning = new TuningChoice("drop d");

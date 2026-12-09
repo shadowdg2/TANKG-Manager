@@ -170,6 +170,15 @@ public sealed class DatabaseInitializer
 
             CREATE UNIQUE INDEX IF NOT EXISTS UX_PresetMaps_ActiveForBacking
                 ON PresetMaps (TrackId) WHERE IsActiveForBacking = 1;
+            """),
+
+        // v8: BPM da música e contagem de um compasso antes do play (8B). Bpm nulo = sem BPM
+        // (sem contagem); CountInMode 0 = segue as Configurações, 1 = sempre, 2 = nunca.
+        (8, """
+            ALTER TABLE Tracks
+                ADD COLUMN Bpm REAL NULL CHECK (Bpm IS NULL OR Bpm BETWEEN 30 AND 300);
+            ALTER TABLE Tracks
+                ADD COLUMN CountInMode INTEGER NOT NULL DEFAULT 0 CHECK (CountInMode IN (0, 1, 2));
             """)
     ];
 

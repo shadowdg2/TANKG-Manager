@@ -117,8 +117,16 @@ The interface is available in **English, Portuguese, Spanish, French and German*
 - For a whole album, right-click the album (or use **Album tuning** on the album page). If its songs use different tunings, the album shows **Variable**.
 - The tuning appears next to the song title and in the player. Use the **tuning filter** at the top of the library to show only the songs in one tuning.
 
+**BPM and count-in before play**
+- Right-click a song → **BPM...**: type the tempo or click **Detect** to let the app analyze the audio and suggest a value. If it comes out at half or double (common in very fast or slow songs), fix it with **½** or **×2**. **Clear** removes the song's BPM.
+- With a BPM set, the app can play **one bar of clicks** (4 beats, the first one higher) before the song starts: time to grab the pick and lock into the tempo. During the clicks the song and the MIDI presets wait; everything starts together right after the last click.
+- Turn it on and off quickly with the **Click** switch in the player, or in **Settings → Count-in and BPM**, where you choose when to count in: when playing from the start, when the next setlist/queue song starts on its own, and when resuming from pause. In the **BPM...** dialog each song can **Follow Settings**, **Always count in** or **Never count in**.
+- The BPM is shown next to the duration, in the list and in the player (it can be hidden in Settings).
+
 ### 9. Settings (⚙)
+- Options are grouped into sections: **Appearance**, **Audio**, **Count-in and BPM** and **About**.
 - **Accent color:** pick a color on the color wheel. The preview is instant; confirm with Save.
+- **Theme:** Dark, Light or Follow Windows (uses the Windows app mode and switches along with it). The preview is instant; confirm with Save.
 - **Language:** English, Portuguese, Spanish, French or German. The default, "Automatic", follows your Windows language (or English if Windows uses another language). The change applies immediately, without restarting.
 - **Bit-perfect (exclusive mode):** sends audio to the sound card without mixing or resampling, like foobar2000's WASAPI Exclusive output. Other programs are muted while the app plays. If the sound card doesn't accept the file's format, the app falls back to shared mode automatically.
 

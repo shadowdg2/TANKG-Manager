@@ -54,6 +54,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
                 OnPropertyChanged(nameof(Tuning));
                 OnPropertyChanged(nameof(HasTuning));
                 OnPropertyChanged(nameof(HasTrack));
+                OnPropertyChanged(nameof(CurrentBpmDisplay));
                 _ = LoadAlbumArtAsync(value);
             }
         }
@@ -83,8 +84,75 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CurrentTrack));
         OnPropertyChanged(nameof(Tuning));
         OnPropertyChanged(nameof(HasTuning));
+        OnPropertyChanged(nameof(CurrentBpmDisplay));
     }
     public bool HasTrack => CurrentTrack is not null;
+
+    /// <summary>
+    /// Opções gerais da contagem de um compasso antes do play (Configurações). O app atualiza este
+    /// valor ao abrir e a cada Salvar.
+    /// </summary>
+    public CountInOptions CountInOptions
+    {
+        get => _countInOptions;
+        set
+        {
+            if (!SetProperty(ref _countInOptions, value ?? CountInOptions.Default)) return;
+            OnPropertyChanged(nameof(IsCountInEnabled));
+        }
+    }
+
+    private CountInOptions _countInOptions = CountInOptions.Default;
+
+    /// <summary>
+    /// Interruptor do clique no player: liga/desliga a contagem geral na hora. O app grava a mudança
+    /// nas Configurações (evento <see cref="CountInEnabledChanged"/>).
+    /// </summary>
+    public bool IsCountInEnabled
+    {
+        get => _countInOptions.Enabled;
+        set
+        {
+            if (_countInOptions.Enabled == value) return;
+            CountInOptions = _countInOptions with { Enabled = value };
+            StatusMessage = Loc.T(value ? "Player_CountInOn" : "Player_CountInOff");
+            CountInEnabledChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <summary>O usuário mexeu no interruptor do clique (não dispara quando as Configurações mudam).</summary>
+    public event EventHandler<bool>? CountInEnabledChanged;
+
+    private bool _showBpm = true;
+
+    /// <summary>Mostrar o BPM ao lado da duração (lista de músicas e player). Vem das Configurações.</summary>
+    public bool ShowBpm
+    {
+        get => _showBpm;
+        set
+        {
+            if (!SetProperty(ref _showBpm, value)) return;
+            OnPropertyChanged(nameof(CurrentBpmDisplay));
+        }
+    }
+
+    /// <summary>"120 BPM" da música atual, se ela tiver BPM e a opção estiver ligada.</summary>
+    public string CurrentBpmDisplay => ShowBpm && CurrentTrack?.Bpm is { } bpm ? FormatBpmLabel(bpm) : string.Empty;
+
+    /// <summary>Ex.: "128,5 BPM".</summary>
+    public static string FormatBpmLabel(double bpm) => $"{FormatBpm(bpm)} BPM";
+
+    /// <summary>
+    /// Começa a tocar a música atual: com um compasso de cliques antes, se a música tiver BPM e a
+    /// contagem valer para este momento (<see cref="CountIn.ShouldCountIn"/>); senão, direto.
+    /// </summary>
+    private void StartPlayback(Track track, CountInTrigger trigger)
+    {
+        if (CountIn.ShouldCountIn(CountInOptions, track.Bpm, track.CountInMode, trigger))
+            _audioEngine.PlayWithCountIn(track.Bpm!.Value, CountIn.BeatsPerBar);
+        else
+            _audioEngine.Play();
+    }
 
     /// <summary>Capa do álbum da faixa em reprodução (null = sem capa).</summary>
     public string? CurrentAlbumArtPath
@@ -554,7 +622,10 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// (escolha da setlist). Nulo = segue as Configurações.
     /// </param>
     /// <param name="presetMapName">Só com uma nova fila: o mapa de presets pedido pela setlist (opcional).</param>
-    public async Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null, AudioSourceMode? backingStartMode = null, string? presetMapName = null)
+    public Task PlayTrackAsync(Track track, IEnumerable<Track>? contextQueue = null, AudioSourceMode? backingStartMode = null, string? presetMapName = null) =>
+        PlayTrackCoreAsync(track, contextQueue, backingStartMode, presetMapName, CountInTrigger.Start);
+
+    private async Task PlayTrackCoreAsync(Track track, IEnumerable<Track>? contextQueue, AudioSourceMode? backingStartMode, string? presetMapName, CountInTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(track);
 
@@ -596,9 +667,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             // A backing entra antes do Play: começa a tocar já mixada, sem recriar a saída.
             var backingProblem = await AttachBackingForAsync(track);
 
-            _audioEngine.Play();
+            StartPlayback(track, trigger);
             IsPlaying = _audioEngine.State == PlaybackState.Playing;
-            StatusMessage = backingProblem ?? Loc.T("Player_PlayingWithArtist", track.Title, track.Artist);
+            StatusMessage = backingProblem ?? (_audioEngine.IsCountingIn
+                ? Loc.T("Player_CountIn", track.Title, FormatBpm(track.Bpm!.Value))
+                : Loc.T("Player_PlayingWithArtist", track.Title, track.Artist));
         }
         catch (Exception ex)
         {
@@ -628,9 +701,13 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
         else
         {
-            _audioEngine.Play();
+            // Retomar do meio conta como "retomar"; uma música parada no 00:00 conta como início.
+            var trigger = _audioEngine.CurrentPositionMs > 0 ? CountInTrigger.Resume : CountInTrigger.Start;
+            StartPlayback(CurrentTrack, trigger);
             IsPlaying = _audioEngine.State == PlaybackState.Playing;
-            StatusMessage = Loc.T("Player_Playing", CurrentTrack.Title);
+            StatusMessage = _audioEngine.IsCountingIn
+                ? Loc.T("Player_CountIn", CurrentTrack.Title, FormatBpm(CurrentTrack.Bpm!.Value))
+                : Loc.T("Player_Playing", CurrentTrack.Title);
         }
     }
 
@@ -642,12 +719,15 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         StatusMessage = Loc.T("Player_Stopped");
     }
 
-    public async Task NextTrackAsync()
+    public Task NextTrackAsync() => AdvanceAsync(CountInTrigger.Start);
+
+    /// <summary>Próxima música da fila: pelo botão/atalho (início) ou porque a anterior terminou.</summary>
+    private async Task AdvanceAsync(CountInTrigger trigger)
     {
         var nextIndex = FindNextOnlineIndex(_currentQueueIndex);
         if (nextIndex >= 0)
         {
-            await PlayTrackAsync(_queue[nextIndex], _queue);
+            await PlayTrackCoreAsync(_queue[nextIndex], _queue, null, null, trigger);
         }
         else
         {
@@ -782,8 +862,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnAudioEngineTrackEnded(object? sender, EventArgs e)
     {
-        _ = NextTrackAsync();
+        _ = AdvanceAsync(CountInTrigger.AutoAdvance);
     }
+
+    /// <summary>BPM no idioma atual, sem ",0" quando é inteiro (ex.: "120", "128,5").</summary>
+    public static string FormatBpm(double bpm) => bpm.ToString("0.#", Loc.Culture);
 
     private void OnAudioEnginePlaybackError(object? sender, string errorMessage)
     {

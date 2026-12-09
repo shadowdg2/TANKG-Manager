@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (densidade dos álbuns), 8E (janela e barras no tema) e 8F (tema claro); depois 8B (BPM e contagem) e 8C (troca Original ↔ Backing). Ver seção 13.  
+> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (zoom dos álbuns), 8E (janela e barras no tema), 8F (tema claro) e 8B (BPM e contagem) concluídas; falta 8C (troca Original ↔ Backing). Ver seção 13.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -566,7 +566,7 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - O README (en/pt) ganha uma seção com a lista de atalhos.
 - **Implementado:** enum `MediaShortcut` (Core) e `PlayerViewModel.ExecuteShortcut` (volume em passos de 5%, arredondado e limitado a 0–100%; tocar/pausar, próxima e anterior usam os comandos existentes). `MainWindow.Window_PreviewKeyDown` só traduz a tecla: ignora TextBox/ComboBox/PasswordBox; Espaço sem modificador sempre toca/pausa (mesmo com um botão em foco); Ctrl + ←/→ dentro da timeline fica com o ajuste fino dela. Sem textos novos de tela. README seção 4 (Player). Testes: 496 no total.
 
-### 13.2 Etapa 8B — BPM da música e contagem de um compasso antes do play (escopo, não iniciada)
+### 13.2 Etapa 8B — BPM da música e contagem de um compasso antes do play (escopo original; concluída, ver 13.10)
 - **Detectar o BPM:** analisar a música e sugerir o BPM, aproveitando o processo do alinhamento automático (7E): o mesmo envelope de ataques serve para achar o período das batidas (autocorrelação). O usuário pode confirmar ou corrigir o valor (inclusive metade/dobro), e o BPM fica salvo na música.
 - **Contagem antes de começar:** opção para que músicas com BPM definido, ao dar play, esperem **um compasso** antes de a música começar, com um **metrônomo** tocando nesse compasso (ex.: 4 cliques em 4/4). Serve para dar tempo de pegar a palheta e entrar no tempo.
 - A definir na hora da etapa: onde ligar/desligar a opção (geral, por música e/ou por setlist), fórmula de compasso (padrão 4/4), volume do clique, e se a contagem vale também ao trocar de música na setlist e ao retomar de uma pausa.
@@ -603,6 +603,23 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - `Confirm` / `ShowInfo` / `ShowError` trocaram a MessageBox do Windows por diálogos no tema (Sim/Não ou OK; ⚠ nos avisos; Enter confirma, Esc cancela). O erro de inicialização do app continua na MessageBox nativa.
 - Cores novas como recursos (`WindowBackgroundBrush`, `TitleBar*`, `Caption*`, `ScrollBarThumb*`), prontas para a 8F. Textos `Common_Yes/No/Ok` e `Window_Minimize/Maximize/Restore/Close` nos 5 idiomas. Testes: 522 no total.
 
+### 13.9 Etapa 8F — tema claro (concluída e validada)
+- **Parte 1 (cores por papel):** as ~160 cores fixas dos XAML viraram recursos de tema (`{DynamicResource ...}`) agrupados por papel em `Themes/Dark.xaml` (fundos, textos, bordas, campos, selos, slider, timeline, janela), sem mudar o visual escuro (validado tela a tela pelo usuário). Partes desenhadas em código também seguem o tema: régua da timeline, capa vazia (♪) e fundo/texto dos diálogos. Ficaram de fora a roda de cores e o ⚠ dos avisos.
+- **Parte 2 (tema claro):** `Themes/Light.xaml` com as mesmas chaves; `AppTheme` (Escuro / Claro / Seguir o Windows) e `AppThemes.IsLight` no Core; `AppSettings.Theme` no `settings.json` (ausente/inválido = Escuro). `SettingsViewModel.Theme` com prévia ao vivo (Salvar grava, Cancelar/X volta), aplicado ao abrir o app antes da cor de destaque. `WpfThemeService.ApplyTheme` troca o dicionário de cores e recalcula os tons da cor de destaque (`ColorMath.Muted(accent, lightTheme)`, hover que escurece no claro); em "Seguir o Windows" lê `AppsUseLightTheme` no Registro e acompanha `SystemEvents.UserPreferenceChanged`.
+- Testes protegem o tema: toda chave usada nas telas existe no tema, as telas não têm cores fixas, e Claro e Escuro têm exatamente as mesmas chaves. Textos `Settings_Theme*` nos 5 idiomas. Testes: 542 no total.
+- Menus do botão direito e dicas continuam no visual padrão do Windows nos dois temas.
+
+### 13.10 Etapa 8B — BPM e contagem antes do play (concluída e validada)
+- **Decisões do usuário:** contagem **geral + por música**; vale em três momentos, cada um com sua opção (play do início, troca automática na setlist/fila, retomar pausa); **sempre 4/4**; detecção do BPM **só quando o usuário pedir**.
+- **Modelo:** `Core/Models/CountIn.cs` — `CountInMode` (Seguir o geral / Sempre / Nunca, por música), `CountInTrigger` (Start / AutoAdvance / Resume), `CountInOptions` (chave geral + 3 momentos; padrão desligada) e `CountIn.ShouldCountIn` (precisa de BPM; Sempre/Nunca mandam sobre a chave geral; o momento precisa estar marcado). `NormalizeBpm`: 30–300, uma casa decimal.
+- **Banco:** migração 8 — `Tracks.Bpm REAL NULL` e `Tracks.CountInMode INTEGER` (com CHECK). `ITrackRepository.SetBpmAsync`. `Track.WithBpm`; a afinação e a reimportação mantêm o BPM.
+- **Configurações:** `AppSettings.CountIn` (4 campos no `settings.json`) e `AppSettings.ShowBpm` (padrão ligado). Opções liga/desliga com valor inválido no arquivo voltam ao padrão só naquele campo (`LenientBoolConverter`), sem descartar o arquivo.
+- **Motor:** `CountInSampleProvider` fica entre a música e a saída nos três caminhos (mixado, exclusivo e compartilhado). Desarmado só repassa as amostras (bit-perfect mantido); armado gera os cliques em código (seno curto com decaimento, 1º tempo acentuado em 1600 Hz, demais em 1000 Hz, volume ligado ao do player) **sem ler a música**: a posição fica parada, então relógio e MIDI esperam, e a música entra emendada no último clique. `IAudioEngine.PlayWithCountIn(bpm, beats)` e `IsCountingIn`; pausar, pular, parar e carregar cancelam a contagem.
+- **Player:** `PlayerViewModel.StartPlayback(track, trigger)`; play/escolha de música e botão Próxima = início, fim da música = troca automática, retomar com posição > 0 = retomar; pular na barra nunca conta. Interruptor **Clique** no player (`IsCountInEnabled`) grava na hora via `SettingsViewModel.SetCountInEnabledAsync`. `CurrentBpmDisplay` ao lado do tempo total.
+- **Detector:** `BpmDetectionService` reaproveita `ReadEnergy`/`Onset` da 7E: autocorrelação (FFT) do envelope de ataques no trecho central (até 3 min), pente de 1 a 8 batidas com preferência suave perto de 120 BPM (40–240). Correção validada nas músicas do usuário: ritmos pontuados confundiam o pente com andamentos na razão 3:4 (From the Inside 95 → 126,7; Shadow of the Day 110 → 148); agora os parentes 3:4/4:3/2:3/3:2 do vencedor são comparados incluindo os contratempos. Valores a até 0,2 de um inteiro são arredondados (a medição sobrava ",1"). Metade/dobro continua com o usuário (½ / ×2), ex.: músicas de 200 BPM saem 100.
+- **Telas:** botão direito na música → **BPM...** (`BpmEditorViewModel` + `IUserInteractionService.EditBpm`): campo, Detectar com progresso, ½, ×2, Limpar, duração do compasso e contagem da música. Configurações reorganizadas em **seções** (Aparência / Áudio / Contagem e BPM / Sobre; janela de tamanho fixo; "Restaurar padrão" foi para junto da cor). BPM ao lado da duração nas listas (larguras fixas, linhas alinhadas) e no player, opcional. Estilos novos `SettingsNavButtonStyle` e `SwitchToggleStyle`. Textos nos 5 idiomas.
+- Testes: 591 no total.
+
 ### 13.6 Plano de execução das etapas 8B a 8F (ordem: 8D → 8E → 8F → 8B → 8C)
 Cada etapa termina com build/testes limpos, relatório e teste do usuário; commit e documentação só depois.
 
@@ -618,14 +635,14 @@ Cada etapa termina com build/testes limpos, relatório e teste do usuário; comm
 3. Aplicar na janela principal, Configurações e diálogos do `WpfUserInteractionService`.
 4. Cores do estilo já como recursos de tema (preparando a 8F); conferir em telas com escala 100%/150%.
 
-**8F — tema claro**
+**8F — tema claro** (concluída; ver 13.9)
 1. Levantar as ~150 cores fixas dos XAML e agrupar em papéis (fundo, painel, borda, texto principal, texto secundário...).
 2. Criar os recursos de tema (`DynamicResource`) e trocar as cores fixas por eles, sem mudar o visual escuro (verificação visual tela a tela).
 3. Paleta clara + `AppSettings.Theme` (Escuro / Claro / Seguir o Windows) e troca na hora pelas Configurações.
 4. Partes desenhadas em código (forma de onda, marcadores da timeline, barra de título da 8E) seguindo o tema.
 5. Textos nos 5 idiomas, testes da configuração, README e novas capturas se necessário.
 
-**8B — BPM e contagem antes do play**
+**8B — BPM e contagem antes do play** (concluída; ver 13.10)
 1. Detector de BPM no Infrastructure reaproveitando o envelope de ataques da 7E (autocorrelação + escolha entre metade/dobro); testes com sinais sintéticos de BPM conhecido.
 2. `Tracks.Bpm` (migração 8) e edição do valor (detectar / digitar / ½ / ×2) pelo botão direito na música.
 3. Decidir com o usuário: onde ligar a contagem (geral / música / setlist), compasso, volume do clique, se vale na troca de música da setlist e ao retomar.

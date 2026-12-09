@@ -15,6 +15,7 @@ namespace TANKGManager.Core.Models;
 /// escolheu Original/Backing naquela música.
 /// </param>
 /// <param name="Theme">Tema visual: Escuro, Claro ou seguir o Windows.</param>
+/// <param name="CountIn">Contagem de um compasso antes do play (null = padrão: desligada, os três momentos marcados).</param>
 /// <param name="AlbumZoom">Zoom das capas na página de Álbuns (slider; 1 = tamanho original).</param>
 public sealed record AppSettings(
     string AccentColorHex,
@@ -24,7 +25,12 @@ public sealed record AppSettings(
     string? Language = null,
     AudioSourceMode BackingStartMode = AudioSourceMode.Backing,
     double AlbumZoom = AlbumGridLayout.DefaultZoom,
-    AppTheme Theme = AppTheme.Dark)
+    AppTheme Theme = AppTheme.Dark,
+    CountInOptions? CountIn = null,
+    bool ShowBpm = true)
 {
+    /// <summary>Opções da contagem, nunca nulas.</summary>
+    public CountInOptions CountInOrDefault => CountIn ?? CountInOptions.Default;
+
     public static AppSettings Default { get; } = new(ColorMath.DefaultAccentHex);
 }

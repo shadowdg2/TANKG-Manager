@@ -197,4 +197,44 @@ public sealed class JsonAppSettingsRepositoryTests : IDisposable
 
         Assert.Equal(AppTheme.Dark, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).Theme);
     }
+
+    [Fact]
+    public async Task CountIn_DefaultsOff_AndRoundTrips()
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6"));
+        var defaults = await new JsonAppSettingsRepository(FilePath).LoadAsync();
+        Assert.Equal(CountInOptions.Default, defaults.CountInOrDefault);
+        Assert.False(defaults.CountInOrDefault.Enabled);
+        Assert.Equal(new AppSettings("#8B5CF6"), defaults); // padrão = igual a um AppSettings novo
+
+        var custom = new CountInOptions(Enabled: true, OnStart: true, OnAutoAdvance: false, OnResume: false);
+        await repo.SaveAsync(new AppSettings("#8B5CF6", CountIn: custom));
+        Assert.Equal(custom, (await new JsonAppSettingsRepository(FilePath).LoadAsync()).CountInOrDefault);
+    }
+
+    [Fact]
+    public async Task CountIn_BadFields_FallBackToDefaultsIndividually()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        await File.WriteAllTextAsync(FilePath,
+            "{ \"AccentColor\": \"#8B5CF6\", \"CountInEnabled\": true, \"CountInOnResume\": \"sim\" }");
+
+        var loaded = (await new JsonAppSettingsRepository(FilePath).LoadAsync()).CountInOrDefault;
+
+        Assert.True(loaded.Enabled);
+        Assert.True(loaded.OnResume);
+        Assert.True(loaded.OnStart);
+    }
+
+    [Fact]
+    public async Task ShowBpm_DefaultsOn_AndRoundTrips()
+    {
+        var repo = new JsonAppSettingsRepository(FilePath);
+        await repo.SaveAsync(new AppSettings("#8B5CF6"));
+        Assert.True((await new JsonAppSettingsRepository(FilePath).LoadAsync()).ShowBpm);
+
+        await repo.SaveAsync(new AppSettings("#8B5CF6", ShowBpm: false));
+        Assert.False((await new JsonAppSettingsRepository(FilePath).LoadAsync()).ShowBpm);
+    }
 }

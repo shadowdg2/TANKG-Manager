@@ -347,4 +347,63 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal(AppTheme.Dark, sut.Theme);
     }
+
+    [Fact]
+    public async Task CountIn_IsLoadedSavedAnnouncedAndCancelled()
+    {
+        _stored = _stored with { CountIn = new CountInOptions(Enabled: true, OnResume: false) };
+        var announced = new List<CountInOptions>();
+        var sut = CreateSut();
+        sut.SettingsApplied += (_, s) => announced.Add(s.CountInOrDefault);
+
+        await sut.InitializeAsync();
+        Assert.True(sut.CountInEnabled);
+        Assert.False(sut.CountInOnResume);
+        Assert.False(sut.HasUnsavedChanges);
+
+        sut.CountInOnAutoAdvance = false;
+        Assert.True(sut.HasUnsavedChanges);
+        await sut.SaveAsync();
+        Assert.Equal(new CountInOptions(true, true, false, false), _stored.CountInOrDefault);
+        Assert.Equal(_stored.CountInOrDefault, announced.Last());
+
+        sut.CountInEnabled = false;
+        sut.Cancel();
+        Assert.True(sut.CountInEnabled);
+        Assert.False(sut.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task ShowBpm_IsSavedAndCancelled()
+    {
+        var sut = CreateSut();
+        await sut.InitializeAsync();
+        Assert.True(sut.ShowBpm);
+
+        sut.ShowBpm = false;
+        Assert.True(sut.HasUnsavedChanges);
+        await sut.SaveAsync();
+        Assert.False(_stored.ShowBpm);
+
+        sut.ShowBpm = true;
+        sut.Cancel();
+        Assert.False(sut.ShowBpm);
+    }
+
+    [Fact]
+    public async Task PlayerClickSwitch_SavesOnlyTheGeneralSwitchRightAway()
+    {
+        _stored = _stored with { CountIn = new CountInOptions(Enabled: false, OnResume: false) };
+        var announced = new List<CountInOptions>();
+        var sut = CreateSut();
+        await sut.InitializeAsync();
+        sut.SettingsApplied += (_, s) => announced.Add(s.CountInOrDefault);
+
+        await sut.SetCountInEnabledAsync(true);
+
+        Assert.Equal(new CountInOptions(Enabled: true, OnResume: false), _stored.CountInOrDefault);
+        Assert.True(sut.CountInEnabled);
+        Assert.False(sut.HasUnsavedChanges);
+        Assert.True(announced.Single().Enabled);
+    }
 }

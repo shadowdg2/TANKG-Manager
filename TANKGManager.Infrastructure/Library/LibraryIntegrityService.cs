@@ -58,7 +58,9 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
                 track.DurationMs,
                 isOffline: shouldBeOffline,
                 track.AddedAt,
-                track.Tuning);
+                track.Tuning,
+                track.Bpm,
+                track.CountInMode);
 
             await _trackRepository.UpdateAsync(updated, cancellationToken).ConfigureAwait(false);
 
@@ -199,7 +201,9 @@ public sealed class LibraryIntegrityService : ILibraryIntegrityService
             existing.DurationMs,
             isOffline: false,
             existing.AddedAt,
-            existing.Tuning);
+            existing.Tuning,
+            existing.Bpm,
+            existing.CountInMode);
 
         await _trackRepository.UpdateAsync(relinked, cancellationToken).ConfigureAwait(false);
         return relinked;

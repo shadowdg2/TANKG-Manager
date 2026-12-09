@@ -62,6 +62,15 @@ public interface IAudioEngine : IDisposable
     void SelectOutputDevice(string? deviceId);
     Task LoadAsync(Track track);
     void Play();
+
+    /// <summary>
+    /// Toca depois de um compasso de cliques (8B). Durante a contagem a posição da música fica
+    /// parada; ela começa emendada no último clique. Pausar, parar ou pular cancela a contagem.
+    /// </summary>
+    void PlayWithCountIn(double bpm, int beats);
+
+    /// <summary>A contagem antes do play ainda está tocando.</summary>
+    bool IsCountingIn { get; }
     void Pause();
     void Stop();
     void Seek(long positionMs);

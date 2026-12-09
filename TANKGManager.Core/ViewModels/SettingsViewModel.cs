@@ -43,6 +43,10 @@ public sealed class SettingsViewModel : ViewModelBase
     private string _selectedLanguageCode = string.Empty;
     private AudioSourceMode _backingStartMode = AudioSourceMode.Backing;
     private AppTheme _theme = AppTheme.Dark;
+    private bool _countInEnabled;
+    private bool _countInOnStart = true;
+    private bool _countInOnAutoAdvance = true;
+    private bool _countInOnResume = true;
 
     private AppSettings _savedSettings = AppSettings.Default;
     private double _hue;
@@ -215,15 +219,82 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Chave geral da contagem de um compasso antes do play (músicas com BPM). Vale ao Salvar.</summary>
+    public bool CountInEnabled
+    {
+        get => _countInEnabled;
+        set { if (SetProperty(ref _countInEnabled, value)) OnPropertyChanged(nameof(HasUnsavedChanges)); }
+    }
+
+    /// <summary>Contar ao dar play numa música que começa do 00:00.</summary>
+    public bool CountInOnStart
+    {
+        get => _countInOnStart;
+        set { if (SetProperty(ref _countInOnStart, value)) OnPropertyChanged(nameof(HasUnsavedChanges)); }
+    }
+
+    /// <summary>Contar quando a próxima música da fila (setlist, álbum...) começa sozinha.</summary>
+    public bool CountInOnAutoAdvance
+    {
+        get => _countInOnAutoAdvance;
+        set { if (SetProperty(ref _countInOnAutoAdvance, value)) OnPropertyChanged(nameof(HasUnsavedChanges)); }
+    }
+
+    /// <summary>Contar ao retomar uma música pausada no meio.</summary>
+    public bool CountInOnResume
+    {
+        get => _countInOnResume;
+        set { if (SetProperty(ref _countInOnResume, value)) OnPropertyChanged(nameof(HasUnsavedChanges)); }
+    }
+
+    private bool _showBpm = true;
+
+    /// <summary>Mostrar o BPM ao lado da duração. Vale ao Salvar.</summary>
+    public bool ShowBpm
+    {
+        get => _showBpm;
+        set { if (SetProperty(ref _showBpm, value)) OnPropertyChanged(nameof(HasUnsavedChanges)); }
+    }
+
+    /// <summary>
+    /// Interruptor do clique no player: grava só a chave geral da contagem, na hora, sem mexer em
+    /// outras alterações e sem fechar nada.
+    /// </summary>
+    public async Task SetCountInEnabledAsync(bool enabled)
+    {
+        try
+        {
+            _savedSettings = await _settingsRepository.UpdateAsync(s => s with { CountIn = s.CountInOrDefault with { Enabled = enabled } });
+            CountInEnabled = enabled;
+            SettingsApplied?.Invoke(this, _savedSettings);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = Loc.T("Settings_SaveFailed", ex.Message);
+        }
+    }
+
+    private CountInOptions CurrentCountIn => new(CountInEnabled, CountInOnStart, CountInOnAutoAdvance, CountInOnResume);
+
+    private void LoadCountIn(CountInOptions options)
+    {
+        CountInEnabled = options.Enabled;
+        CountInOnStart = options.OnStart;
+        CountInOnAutoAdvance = options.OnAutoAdvance;
+        CountInOnResume = options.OnResume;
+    }
+
     private static string ToCode(string? language) => language ?? string.Empty;
     private static string? FromCode(string code) => string.IsNullOrEmpty(code) ? null : code;
 
     public bool HasUnsavedChanges =>
         !string.Equals(AccentHex, _savedSettings.AccentColorHex, StringComparison.OrdinalIgnoreCase) ||
         IsBitPerfectEnabled != _savedSettings.ExclusiveMode ||
+        ShowBpm != _savedSettings.ShowBpm ||
         SelectedLanguageCode != ToCode(_savedSettings.Language) ||
         BackingStartMode != _savedSettings.BackingStartMode ||
-        Theme != AppThemes.Normalize(_savedSettings.Theme);
+        Theme != AppThemes.Normalize(_savedSettings.Theme) ||
+        CurrentCountIn != _savedSettings.CountInOrDefault;
 
     public string StatusMessage
     {
@@ -248,6 +319,8 @@ public sealed class SettingsViewModel : ViewModelBase
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
         BackingStartMode = _savedSettings.BackingStartMode;
+        LoadCountIn(_savedSettings.CountInOrDefault);
+        ShowBpm = _savedSettings.ShowBpm;
         if (_audioEngine is not null) _audioEngine.ExclusiveMode = _savedSettings.ExclusiveMode;
         OnPropertyChanged(nameof(HasUnsavedChanges));
         SettingsApplied?.Invoke(this, _savedSettings);
@@ -308,13 +381,17 @@ public sealed class SettingsViewModel : ViewModelBase
             var language = FromCode(SelectedLanguageCode);
             var backingStart = BackingStartMode;
             var theme = Theme;
+            var countIn = CurrentCountIn;
+            var showBpm = ShowBpm;
             _savedSettings = await _settingsRepository.UpdateAsync(s => s with
             {
                 AccentColorHex = accent,
                 ExclusiveMode = exclusive,
                 Language = language,
                 BackingStartMode = backingStart,
-                Theme = theme
+                Theme = theme,
+                CountIn = countIn,
+                ShowBpm = showBpm
             });
             SettingsApplied?.Invoke(this, _savedSettings);
             if (_audioEngine is not null) _audioEngine.ExclusiveMode = exclusive;
@@ -345,6 +422,8 @@ public sealed class SettingsViewModel : ViewModelBase
         IsBitPerfectEnabled = _savedSettings.ExclusiveMode;
         SelectedLanguageCode = ToCode(_savedSettings.Language);
         BackingStartMode = _savedSettings.BackingStartMode;
+        LoadCountIn(_savedSettings.CountInOrDefault);
+        ShowBpm = _savedSettings.ShowBpm;
         Theme = AppThemes.Normalize(_savedSettings.Theme); // reaplica o tema salvo se a prévia mudou
     }
 }

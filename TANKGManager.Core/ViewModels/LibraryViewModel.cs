@@ -20,6 +20,7 @@ public sealed class LibraryViewModel : ViewModelBase
     private readonly IUserInteractionService _interactionService;
     private readonly IAlbumArtService? _albumArtService;
     private readonly IBackingTrackService? _backingService;
+    private readonly IBpmDetectionService? _bpmDetector;
     private readonly Dictionary<Guid, string?> _albumArtByTrack = [];
     private IReadOnlyDictionary<Guid, BackingTrack> _backingByTrack = new Dictionary<Guid, BackingTrack>();
     private AlbumGroupViewModel? _selectedAlbum;
@@ -178,6 +179,9 @@ public sealed class LibraryViewModel : ViewModelBase
     /// <summary>Botão direito na música: "Afinação...".</summary>
     public AsyncRelayCommand SetTrackTuningCommand { get; }
 
+    /// <summary>Botão direito na música: "BPM..." (andamento e contagem antes do play).</summary>
+    public AsyncRelayCommand SetTrackBpmCommand { get; }
+
     /// <summary>Afinação do álbum inteiro (cartão do álbum, página do álbum e aba Artistas).</summary>
     public AsyncRelayCommand SetAlbumTuningCommand { get; }
 
@@ -277,8 +281,10 @@ public sealed class LibraryViewModel : ViewModelBase
         PlayerViewModel playerViewModel,
         IAlbumArtService? albumArtService = null,
         IBackingTrackService? backingService = null,
-        IPresetMapRepository? presetMapRepository = null)
+        IPresetMapRepository? presetMapRepository = null,
+        IBpmDetectionService? bpmDetector = null)
     {
+        _bpmDetector = bpmDetector;
         _presetMapRepository = presetMapRepository;
         _trackRepository = trackRepository ?? throw new ArgumentNullException(nameof(trackRepository));
         _setlistRepository = setlistRepository ?? throw new ArgumentNullException(nameof(setlistRepository));
@@ -339,6 +345,7 @@ public sealed class LibraryViewModel : ViewModelBase
         DeleteSetlistCommand = new AsyncRelayCommand(p => DeleteSelectedSetlistAsync(p as SetlistItemViewModel), p => p is SetlistItemViewModel || SelectedSetlist is not null);
         SetTrackTuningCommand = new AsyncRelayCommand(p => SetTrackTuningInteractiveAsync(p as TrackItemViewModel));
         SetAlbumTuningCommand = new AsyncRelayCommand(p => SetAlbumTuningInteractiveAsync(p as AlbumGroupViewModel ?? SelectedAlbum));
+        SetTrackBpmCommand = new AsyncRelayCommand(p => SetTrackBpmInteractiveAsync(p as TrackItemViewModel));
         RebuildTuningFilterOptions();
         SetSetlistStartOnBackingCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Backing));
         SetSetlistStartOnOriginalCommand = new AsyncRelayCommand(p => SetSetlistBackingStartAsync(p as SetlistItemViewModel, AudioSourceMode.Original));
@@ -1171,6 +1178,36 @@ public sealed class LibraryViewModel : ViewModelBase
             return;
 
         await SetTuningAsync(tracks.Select(t => t.Id).ToList(), choice.Tuning, album.Album);
+    }
+
+    /// <summary>
+    /// Botão direito → "BPM...": abre o editor (detectar, ½, ×2, contagem da música) e grava ao confirmar.
+    /// </summary>
+    public async Task SetTrackBpmInteractiveAsync(TrackItemViewModel? trackItem)
+    {
+        if (trackItem is null)
+            return;
+
+        var editor = new BpmEditorViewModel(trackItem.Track, _bpmDetector);
+        if (!_interactionService.EditBpm(Loc.T("Dlg_BpmTitle", trackItem.Title), editor))
+            return;
+
+        await SetBpmAsync(trackItem.Id, editor.ResultBpm, editor.CountInMode, trackItem.Title);
+    }
+
+    /// <summary>Grava o BPM (null = sem BPM) e a contagem da música, recarrega e avisa o player.</summary>
+    public async Task SetBpmAsync(Guid trackId, double? bpm, CountInMode countInMode, string subject)
+    {
+        var normalized = CountIn.NormalizeBpm(bpm);
+        await _trackRepository.SetBpmAsync(trackId, normalized, countInMode);
+        await ReloadDataInternalAsync();
+
+        foreach (var track in _allTracks.Where(t => t.Id == trackId))
+            PlayerViewModel.ApplyTrackUpdate(track);
+
+        StatusMessage = normalized is null
+            ? Loc.T("Status_BpmCleared", subject)
+            : Loc.T("Status_BpmSet", subject, PlayerViewModel.FormatBpm(normalized.Value));
     }
 
     /// <summary>Grava a afinação (null = sem afinação), recarrega a biblioteca e avisa o player.</summary>

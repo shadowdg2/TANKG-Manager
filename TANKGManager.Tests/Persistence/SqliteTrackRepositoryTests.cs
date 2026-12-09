@@ -157,4 +157,30 @@ public sealed class SqliteTrackRepositoryTests : IClassFixture<TempSqliteDatabas
         Assert.Null((await repo.GetByIdAsync(a.Id))!.Tuning);
         await repo.SetTuningAsync([], "Drop D"); // nada a fazer
     }
+
+    [Fact]
+    public async Task Bpm_RoundTrips_AndSetBpmAsyncUpdatesOneTrack()
+    {
+        var repo = new SqliteTrackRepository(_db.ConnectionFactory);
+        var a = await repo.AddAsync(CreateSampleTrack().WithBpm(128.5, CountInMode.Always));
+        var b = await repo.AddAsync(CreateSampleTrack());
+
+        var loaded = (await repo.GetByIdAsync(a.Id))!;
+        Assert.Equal((128.5, CountInMode.Always), (loaded.Bpm, loaded.CountInMode));
+        Assert.Equal((null, CountInMode.FollowGeneral), ((await repo.GetByIdAsync(b.Id))!.Bpm, (await repo.GetByIdAsync(b.Id))!.CountInMode));
+
+        await repo.SetBpmAsync(b.Id, 90, CountInMode.Never);
+        Assert.Equal(90.0, (await repo.GetByIdAsync(b.Id))!.Bpm);
+        Assert.Equal(CountInMode.Never, (await repo.GetByIdAsync(b.Id))!.CountInMode);
+        Assert.Equal(128.5, (await repo.GetByIdAsync(a.Id))!.Bpm); // a outra não muda
+
+        await repo.SetBpmAsync(a.Id, null, CountInMode.FollowGeneral);
+        Assert.Null((await repo.GetByIdAsync(a.Id))!.Bpm);
+
+        // UpdateAsync (ex.: reimportar) mantém o BPM.
+        await repo.UpdateAsync((await repo.GetByIdAsync(b.Id))!.WithTuning("Drop D"));
+        Assert.Equal(90.0, (await repo.GetByIdAsync(b.Id))!.Bpm);
+
+        await Assert.ThrowsAsync<EntityNotFoundException>(() => repo.SetBpmAsync(Guid.NewGuid(), 100, CountInMode.FollowGeneral));
+    }
 }

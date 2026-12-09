@@ -35,6 +35,10 @@ public sealed class NAudioEngine : IAudioEngine
     private int _sourceBitsPerSample;
     private string? _outputDescription;
 
+    // Contagem antes do play (8B): fica entre a música e a saída, nos três modos.
+    private CountInSampleProvider? _countIn;
+    private const float CountInClickLevel = 0.6f;
+
     // Backing track (modo "Mixado")
     private readonly object _mixLock = new(); // torna atômicos: leitura do mixer × seek/offset
     private AlignedBackingProvider? _backing;
@@ -378,7 +382,21 @@ public sealed class NAudioEngine : IAudioEngine
         if (wasPlaying) Play();
     }
 
-    public void Play()
+    public bool IsCountingIn
+    {
+        get { lock (_syncLock) return State == CorePlaybackState.Playing && _countIn?.IsActive == true; }
+    }
+
+    public void Play() => PlayCore(countIn: null);
+
+    public void PlayWithCountIn(double bpm, int beats)
+    {
+        if (!double.IsFinite(bpm) || bpm <= 0) throw new ArgumentOutOfRangeException(nameof(bpm));
+        if (beats <= 0) throw new ArgumentOutOfRangeException(nameof(beats));
+        PlayCore((bpm, beats));
+    }
+
+    private void PlayCore((double Bpm, int Beats)? countIn)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -399,6 +417,9 @@ public sealed class NAudioEngine : IAudioEngine
                 }
 
                 EnsureMixerInputsLocked();
+
+                if (countIn is { } c) _countIn?.Arm(c.Bpm, c.Beats, _volume * CountInClickLevel);
+                else _countIn?.Cancel();
 
                 _wasapiOut!.Play();
                 State = CorePlaybackState.Playing;
@@ -424,6 +445,7 @@ public sealed class NAudioEngine : IAudioEngine
             if (_wasapiOut is null || State != CorePlaybackState.Playing)
                 return;
 
+            _countIn?.Cancel(); // pausar no meio da contagem descarta os cliques restantes
             _wasapiOut.Pause();
             State = CorePlaybackState.Paused;
         }
@@ -454,6 +476,7 @@ public sealed class NAudioEngine : IAudioEngine
                 return;
 
             var clampedMs = Math.Clamp(positionMs, 0L, TotalDurationMs);
+            _countIn?.Cancel();
 
             // Original e backing se movem juntas, sem o mixer ler no meio do caminho.
             lock (_mixLock)
@@ -502,14 +525,15 @@ public sealed class NAudioEngine : IAudioEngine
             _mixer = new MixingSampleProvider(_audioFileReader.WaveFormat) { ReadFully = false };
             EnsureMixerInputsLocked();
             wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: false, latency: WasapiLatencyMs);
-            wasapiOut.Init(new SampleToWaveProvider(new LockedSampleProvider(_mixer, _mixLock)));
+            wasapiOut.Init(new SampleToWaveProvider(WithCountIn(new LockedSampleProvider(_mixer, _mixLock))));
             var khz = (_audioFileReader.WaveFormat.SampleRate / 1000.0).ToString("0.###", Loc.Culture);
             description = Loc.T("Output_Mixed", khz);
         }
         else if (_exclusiveMode)
         {
             // Bit-perfect: formato exato do arquivo (mesma taxa e canais), sem o mixer do Windows.
-            var plan = ExclusiveFormatPlanner.Choose(_audioFileReader, _sourceBitsPerSample,
+            // Sem contagem armada, o CountInSampleProvider só repassa as amostras: segue bit-perfect.
+            var plan = ExclusiveFormatPlanner.Choose(WithCountIn(_audioFileReader), _sourceBitsPerSample,
                 format => device.AudioClient.IsFormatSupported(AudioClientShareMode.Exclusive, format));
 
             if (plan is not null)
@@ -547,7 +571,7 @@ public sealed class NAudioEngine : IAudioEngine
         if (wasapiOut is null)
         {
             wasapiOut = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: false, latency: WasapiLatencyMs);
-            wasapiOut.Init(_audioFileReader);
+            wasapiOut.Init(new SampleToWaveProvider(WithCountIn(_audioFileReader)));
         }
 
         wasapiOut.PlaybackStopped += OnWasapiPlaybackStopped;
@@ -608,6 +632,7 @@ public sealed class NAudioEngine : IAudioEngine
         {
             _wasapiOut = null;
             _mixer = null;
+            _countIn = null;
             _outputDescription = null;
             _suppressPlaybackStopped = false;
         }
@@ -628,6 +653,9 @@ public sealed class NAudioEngine : IAudioEngine
         CurrentTrackId = null;
         State = CorePlaybackState.Stopped;
     }
+
+    /// <summary>Coloca a contagem (desarmada) na frente do áudio que vai para a saída.</summary>
+    private CountInSampleProvider WithCountIn(ISampleProvider source) => _countIn = new CountInSampleProvider(source);
 
     /// <summary>Posição da original em quadros (o relógio da linha do tempo).</summary>
     private long CurrentTimelineFrameLocked() =>

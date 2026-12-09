@@ -113,8 +113,16 @@ Aplicativo para Windows que junta uma **biblioteca de músicas locais** com **au
 - Para o álbum inteiro, clique com o botão direito no álbum (ou use **Afinação do álbum** na página dele). Se as músicas tiverem afinações diferentes, o álbum mostra **Variável**.
 - A afinação aparece ao lado do título da música e no player. Use o **filtro de afinação** no topo da biblioteca para ver só as músicas de uma afinação.
 
+**BPM e contagem antes do play**
+- Botão direito na música → **BPM...**: digite o andamento ou clique em **Detectar** para o app analisar o áudio e sugerir o valor. Se sair pela metade ou em dobro (comum em músicas muito rápidas ou lentas), corrija com **½** ou **×2**. **Limpar** deixa a música sem BPM.
+- Com BPM definido, o app pode tocar **um compasso de cliques** (4 tempos, o primeiro mais agudo) antes da música começar: dá tempo de pegar a palheta e entrar no tempo. Durante os cliques a música e os presets MIDI ficam parados; tudo começa junto no último clique.
+- Ligue e desligue rápido pelo interruptor **Clique** no player, ou em **Configurações → Contagem e BPM**, onde você escolhe quando contar: ao dar play do início, quando a próxima música da setlist/fila começa sozinha e ao retomar uma pausa. No diálogo **BPM...** cada música pode **Seguir as Configurações**, **Sempre contar** ou **Nunca contar**.
+- O BPM aparece ao lado da duração, na lista e no player (dá para esconder nas Configurações).
+
 ### 9. Configurações (⚙)
+- As opções ficam em seções: **Aparência**, **Áudio**, **Contagem e BPM** e **Sobre**.
 - **Cor de destaque:** escolha a cor na roda de cores. A pré-visualização é imediata e você confirma em Salvar.
+- **Tema:** Escuro, Claro ou Seguir o Windows (usa o modo dos aplicativos do Windows e troca junto com ele). A pré-visualização é imediata e você confirma em Salvar.
 - **Idioma:** português, inglês, espanhol, francês ou alemão. O padrão, "Automático", segue o idioma do Windows (ou inglês, se o Windows estiver em outro idioma). A troca vale na hora, sem reiniciar.
 - **Bit-perfect (modo exclusivo):** envia o áudio à placa sem mixagem nem reamostragem, como o WASAPI Exclusive do foobar2000. Outros programas ficam sem som enquanto o app toca. Se a placa não aceitar o formato, o app volta sozinho ao modo compartilhado.
 

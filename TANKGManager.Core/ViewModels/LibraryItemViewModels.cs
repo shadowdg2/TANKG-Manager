@@ -88,8 +88,12 @@ public sealed class TrackItemViewModel : ViewModelBase
         TrackNumber = track.TrackNumber;
         TrackNumberDisplay = track.TrackNumber?.ToString() ?? "-";
         DurationDisplay = FormatDuration(track.DurationMs);
+        BpmDisplay = track.Bpm is { } bpm ? PlayerViewModel.FormatBpmLabel(bpm) : string.Empty;
         IsOffline = track.IsOffline;
     }
+
+    /// <summary>"120 BPM" ao lado da duração (vazio se a música não tem BPM).</summary>
+    public string BpmDisplay { get; }
 
     public static string FormatDuration(long durationMs)
     {

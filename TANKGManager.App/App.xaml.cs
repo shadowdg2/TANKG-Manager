@@ -64,7 +64,14 @@ public partial class App : Application
             // Cor de destaque e modo bit-perfect salvos (aplicados antes de abrir a janela)
             var settingsViewModel = new SettingsViewModel(settingsRepository, new WpfThemeService(), _audioEngine);
             var player = _playerViewModel;
-            settingsViewModel.SettingsApplied += (_, s) => player.DefaultBackingMode = s.BackingStartMode;
+            settingsViewModel.SettingsApplied += (_, s) =>
+            {
+                player.DefaultBackingMode = s.BackingStartMode;
+                player.CountInOptions = s.CountInOrDefault; // contagem antes do play (8B)
+                player.ShowBpm = s.ShowBpm;
+            };
+            // Interruptor do clique no player: grava na hora nas Configurações.
+            player.CountInEnabledChanged += (_, on) => _ = settingsViewModel.SetCountInEnabledAsync(on);
             await settingsViewModel.InitializeAsync();
             _settingsRepository = settingsRepository;
             _midiService = new NAudioMidiService();
@@ -92,7 +99,8 @@ public partial class App : Application
                 _playerViewModel,
                 albumArtService,
                 backingTrackService,
-                presetMapRepository)
+                presetMapRepository,
+                new BpmDetectionService())
             {
                 DefaultBackingMode = settingsViewModel.BackingStartMode // marca o menu das setlists
             };
