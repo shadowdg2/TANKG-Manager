@@ -155,6 +155,8 @@ internal static partial class Translations
         ["Tip_ClickSwitch"] = "Active ou désactive le décompte avant la lecture (titres avec un BPM)",
         ["Player_CountInOn"] = "Décompte avant la lecture activé.",
         ["Player_CountInOff"] = "Décompte avant la lecture désactivé.",
+        ["Settings_OutputDevice"] = "Sortie audio",
+        ["Settings_OutputDeviceHelp"] = "Carte son ou interface utilisée pour le son. S'applique tout de suite, sans enregistrer. Utilisez ↻ après avoir branché un nouvel appareil.",
         ["Settings_Language"] = "Langue",
         ["Settings_LanguageSystem"] = "Automatique (langue du système)",
         ["Settings_IconsCredit"] = " · Icônes des commandes multimédia : ",

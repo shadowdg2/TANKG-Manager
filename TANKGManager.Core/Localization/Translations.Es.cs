@@ -155,6 +155,8 @@ internal static partial class Translations
         ["Tip_ClickSwitch"] = "Activa o desactiva la cuenta antes de reproducir (para canciones con BPM)",
         ["Player_CountInOn"] = "Cuenta antes de reproducir activada.",
         ["Player_CountInOff"] = "Cuenta antes de reproducir desactivada.",
+        ["Settings_OutputDevice"] = "Salida de audio",
+        ["Settings_OutputDeviceHelp"] = "Tarjeta o interfaz por la que sale el sonido. Se aplica al instante, sin guardar. Usa ↻ si conectaste un dispositivo nuevo.",
         ["Settings_Language"] = "Idioma",
         ["Settings_LanguageSystem"] = "Automático (idioma del sistema)",
         ["Settings_IconsCredit"] = " · Iconos de los controles multimedia: ",

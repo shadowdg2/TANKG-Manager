@@ -126,6 +126,21 @@
                     <!-- Áudio: bit-perfect e backing -->
                     <StackPanel Visibility="{Binding IsChecked, ElementName=NavAudio, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{l:Tr Settings_SectionAudio}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14" />
+
+                        <!-- Saída de áudio (antes ficava no player): aplicada na hora, sem Salvar -->
+                        <TextBlock Text="{l:Tr Settings_OutputDevice}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" DataContext="{Binding Player}">
+                            <ComboBox ItemsSource="{Binding OutputDevices}"
+                                      SelectedItem="{Binding SelectedOutputDevice}"
+                                      DisplayMemberPath="Name"
+                                      Width="280" Height="26" VerticalContentAlignment="Center" />
+                            <Button Content="↻" Command="{Binding RefreshOutputDevicesCommand}" ToolTip="{l:Tr Tip_RefreshDevices}"
+                                    Style="{StaticResource SmallTrackButtonStyle}" FontSize="14" Padding="6,2" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" TextWrapping="Wrap" MaxWidth="440" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                   Text="{l:Tr Settings_OutputDeviceHelp}" />
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,22,0,16" />
+
                         <CheckBox IsChecked="{Binding IsBitPerfectEnabled}" Foreground="{DynamicResource TextPrimaryBrush}" Cursor="Hand">
                             <StackPanel>
                                 <TextBlock Text="{l:Tr Settings_BitPerfect}" FontSize="13" FontWeight="SemiBold" />

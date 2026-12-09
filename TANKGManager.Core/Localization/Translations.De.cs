@@ -155,6 +155,8 @@ internal static partial class Translations
         ["Tip_ClickSwitch"] = "Schaltet den Einzähler vor der Wiedergabe ein oder aus (für Titel mit BPM)",
         ["Player_CountInOn"] = "Einzähler vor der Wiedergabe an.",
         ["Player_CountInOff"] = "Einzähler vor der Wiedergabe aus.",
+        ["Settings_OutputDevice"] = "Audioausgang",
+        ["Settings_OutputDeviceHelp"] = "Soundkarte oder Interface für die Wiedergabe. Gilt sofort, ohne Speichern. Nach dem Anschließen eines neuen Geräts ↻ verwenden.",
         ["Settings_Language"] = "Sprache",
         ["Settings_LanguageSystem"] = "Automatisch (Systemsprache)",
         ["Settings_IconsCredit"] = " · Symbole der Mediensteuerung: ",

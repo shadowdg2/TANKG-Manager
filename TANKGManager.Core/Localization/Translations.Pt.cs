@@ -166,6 +166,8 @@ internal static partial class Translations
         ["Tip_ClickSwitch"] = "Liga ou desliga a contagem antes do play (vale para as músicas com BPM)",
         ["Player_CountInOn"] = "Contagem antes do play ligada.",
         ["Player_CountInOff"] = "Contagem antes do play desligada.",
+        ["Settings_OutputDevice"] = "Saída de áudio",
+        ["Settings_OutputDeviceHelp"] = "Placa ou interface por onde o som sai. Vale na hora, sem precisar salvar. Use ↻ se conectou um dispositivo novo.",
         ["Settings_Language"] = "Idioma",
         ["Settings_LanguageSystem"] = "Automático (idioma do sistema)",
         ["Settings_IconsCredit"] = " · Ícones dos controles de mídia: ",

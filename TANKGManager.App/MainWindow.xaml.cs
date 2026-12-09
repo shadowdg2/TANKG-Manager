@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     {
         if (SettingsViewModel is null) return;
         SettingsViewModel.ClearStatus();
+        SettingsViewModel.Player?.RefreshOutputDevices(); // lista atual de saídas de áudio (seção Áudio)
         new SettingsWindow(SettingsViewModel) { Owner = this }.ShowDialog();
     }
 
@@ -202,6 +203,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // O Slider (IsMoveToPointEnabled) marca o clique na barra como "tratado" ao pular para o ponto,
+        // e aí um PreviewMouseDown comum nunca dispara: o seek não começava e a barra voltava para a
+        // posição atual. Com handledEventsToo os dois lados do clique sempre chegam aqui.
+        PlaybackSlider.AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(PlaybackSlider_PreviewMouseDown), handledEventsToo: true);
+        PlaybackSlider.AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(PlaybackSlider_PreviewMouseUp), handledEventsToo: true);
         PreviewDragOver += Window_PreviewDragOver;
         PreviewKeyDown += Window_PreviewKeyDown;
 

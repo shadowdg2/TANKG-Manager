@@ -155,6 +155,8 @@ internal static partial class Translations
         ["Tip_ClickSwitch"] = "Turns the count-in before play on or off (for songs with a BPM)",
         ["Player_CountInOn"] = "Count-in before play on.",
         ["Player_CountInOff"] = "Count-in before play off.",
+        ["Settings_OutputDevice"] = "Audio output",
+        ["Settings_OutputDeviceHelp"] = "Sound card or interface the audio plays through. Applies right away, no need to save. Use ↻ after connecting a new device.",
         ["Settings_Language"] = "Language",
         ["Settings_LanguageSystem"] = "Automatic (system language)",
         ["Settings_IconsCredit"] = " · Media control icons: ",

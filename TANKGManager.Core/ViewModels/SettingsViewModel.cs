@@ -80,6 +80,12 @@ public sealed class SettingsViewModel : ViewModelBase
     /// <summary>Preferências gravadas (ao iniciar e a cada Salvar), para o app aplicar o que não é do tema.</summary>
     public event EventHandler<AppSettings>? SettingsApplied;
 
+    /// <summary>
+    /// Player, para o seletor de saída de áudio na seção Áudio. A troca de dispositivo vale na hora
+    /// (como era no player) e não depende de Salvar/Cancelar.
+    /// </summary>
+    public PlayerViewModel? Player { get; set; }
+
     public SettingsViewModel(
         IAppSettingsRepository settingsRepository,
         IThemeService themeService,

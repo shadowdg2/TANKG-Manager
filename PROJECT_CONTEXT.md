@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md — TANK-G Manager
 
-> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (zoom dos álbuns), 8E (janela e barras no tema), 8F (tema claro) e 8B (BPM e contagem) concluídas; falta 8C (troca Original ↔ Backing). Ver seção 13.  
+> **Status do Projeto:** Versão 1.0.3 preparada (etapas 7A–7E e 8A, ver seções 12 e 13; notas em `docs/release-notes/v1.0.3.md`). Sessão de 2026-12-09: 8D (zoom dos álbuns), 8E (janela e barras no tema), 8F (tema claro) e 8B (BPM e contagem) concluídas. A 8C (troca Original ↔ Backing) foi tentada e **adiada** (fica no escopo para o futuro). Ver seção 13.  
 > **Plataforma Alvo:** Windows (Desktop)  
 > **Última Atualização:** 2026-12-08
 
@@ -572,7 +572,9 @@ Do mais simples e independente para o que mexe na estrutura; cada etapa termina 
 - A definir na hora da etapa: onde ligar/desligar a opção (geral, por música e/ou por setlist), fórmula de compasso (padrão 4/4), volume do clique, e se a contagem vale também ao trocar de música na setlist e ao retomar de uma pausa.
 - O MIDI/presets continuam no tempo da música: a contagem acontece antes do 00:00.
 
-### 13.4 Etapa 8C — marcadores de troca Original ↔ Backing na timeline (escopo, não iniciada)
+### 13.4 Etapa 8C — marcadores de troca Original ↔ Backing na timeline (ADIADA — talvez no futuro)
+- **Situação (2026-12-09):** uma primeira versão foi feita e testada pelo usuário, mas deu problemas e foi desfeita. O código ficou guardado num `git stash` ("8C trocas Original-Backing (abandonada)") e o banco do usuário voltou para a versão 8 do esquema (não havia marcadores de troca salvos). Se a etapa voltar, o número de migração 9 está livre.
+- **O que aquela versão fazia (decisões do usuário, úteis se a etapa voltar):** marcadores no mesmo lugar dos MIDI e por mapa; passagem suave (~40 ms); a escolha manual vale até o próximo marcador que a reverta; ao pular na barra vale o último marcador antes do ponto; antes do primeiro marcador vale a escolha de início; painel do editor com dois modos (MIDI | Troca) e botão "+ Troca aqui"; pin próprio na forma de onda; selo AUTO no player para ligar/desligar sem apagar os marcadores.
 - **Motivo:** as ferramentas de separação de faixas costumam levar junto com a guitarra outros instrumentos parecidos (violinos, sintetizadores, teclados). Nos trechos em que esses instrumentos tocam sem a guitarra, a backing fica em silêncio ou vazia. Nesses momentos é melhor tocar a **original**, e voltar para a **backing** quando a guitarra entra.
 - **Proposta:** um novo tipo de marcador na timeline, como os de preset MIDI, mas que troca a fonte de áudio: "Original" ou "Backing" a partir daquele ponto. Durante a reprodução, o player troca sozinho, na hora, como a chave **Original | Backing** já faz.
 - **Ideias para decidir na hora da etapa:**

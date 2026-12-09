@@ -64,6 +64,7 @@ public partial class App : Application
             // Cor de destaque e modo bit-perfect salvos (aplicados antes de abrir a janela)
             var settingsViewModel = new SettingsViewModel(settingsRepository, new WpfThemeService(), _audioEngine);
             var player = _playerViewModel;
+            settingsViewModel.Player = player; // saída de áudio fica nas Configurações › Áudio
             settingsViewModel.SettingsApplied += (_, s) =>
             {
                 player.DefaultBackingMode = s.BackingStartMode;

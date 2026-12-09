@@ -757,10 +757,11 @@
                         <Setter Property="Margin" Value="16,0" />
                     </Style>
                 </Grid.Resources>
+                <!-- Laterais iguais (*) e centro limitado: botões e barra de progresso ficam no meio da janela -->
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="300" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" MinWidth="320" />
+                    <ColumnDefinition Width="*" MinWidth="220" />
+                    <ColumnDefinition Width="2*" MinWidth="300" MaxWidth="500" />
+                    <ColumnDefinition Width="*" MinWidth="320" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Informações da Música (Esquerda) -->
@@ -773,6 +774,8 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <DockPanel Margin="0,2,0,0" LastChildFill="True" HorizontalAlignment="Left">
+                            <!-- BPM da música atual (8B), se ligado nas Configurações: ao lado da afinação -->
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentBpmDisplay}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
                             <Border DockPanel.Dock="Right" Style="{StaticResource TuningBadgeStyle}">
                                 <TextBlock Style="{StaticResource TuningBadgeTextStyle}" />
                             </Border>
@@ -796,7 +799,7 @@
                 </Grid>
 
                 <!-- Controles de Transporte e Progresso (Centro) -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" MaxWidth="600">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0">
                     <!-- Botões -->
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
                         <!-- Ícones vetoriais (Resources/MediaIcons.xaml); a cor vem do Foreground do botão -->
@@ -834,10 +837,11 @@
 
                     <!-- Slider de Progresso -->
                     <Grid>
+                        <!-- Tempos com a mesma largura dos dois lados: a barra fica alinhada com os botões -->
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="45" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="45" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="{Binding FormattedCurrentTime}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Center" />
                         
@@ -850,26 +854,20 @@
                                 VerticalAlignment="Center"
                                 IsMoveToPointEnabled="True"
                                 Style="{StaticResource SpotifySliderStyle}"
-                                 PreviewMouseDown="PlaybackSlider_PreviewMouseDown"
-                                 PreviewMouseUp="PlaybackSlider_PreviewMouseUp"
                                  Thumb.DragStarted="PlaybackSlider_DragStarted"
                                  Thumb.DragCompleted="PlaybackSlider_DragCompleted" />
                         
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding FormattedTotalDuration}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" MinWidth="45" TextAlignment="Right" VerticalAlignment="Center" />
-                            <!-- BPM da música atual (8B), se ligado nas Configurações -->
-                            <TextBlock Text="{Binding CurrentBpmDisplay}" Foreground="{DynamicResource TextTertiaryBrush}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding FormattedTotalDuration}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
                 </StackPanel>
 
-                <!-- Volume e Dispositivo (Direita) -->
+                <!-- Clique, fonte e volume (Direita). A saída de áudio fica em Configurações › Áudio. -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <!-- Interruptor do clique (contagem antes do play): liga/desliga e grava na hora -->
                     <ToggleButton IsChecked="{Binding IsCountInEnabled}" Content="{l:Tr Player_ClickSwitch}" ToolTip="{l:Tr Tip_ClickSwitch}"
-                                  Style="{StaticResource SwitchToggleStyle}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                                  Style="{StaticResource SwitchToggleStyle}" Margin="0,0,12,0" VerticalAlignment="Center" />
                     <!-- Chave Original | Backing: só aparece em músicas com backing track -->
-                    <Border CornerRadius="4" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Margin="0,0,14,0" VerticalAlignment="Center"
+                    <Border CornerRadius="4" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center"
                             ToolTip="{l:Tr Tip_AudioSource}"
                             Visibility="{Binding HasBacking, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
@@ -912,25 +910,8 @@
 
                     <!-- Volume -->
                     <TextBlock Text="{l:Tr Player_Vol}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Width="100" VerticalAlignment="Center" Style="{StaticResource SpotifySliderStyle}" />
-                    <TextBlock Text="{Binding VolumePercent, StringFormat={}{0}%}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Width="32" Margin="8,0,16,0" VerticalAlignment="Center" />
-
-                    <!-- Dispositivo de Saída -->
-                    <ComboBox ItemsSource="{Binding OutputDevices}" 
-                              SelectedItem="{Binding SelectedOutputDevice}" 
-                              DisplayMemberPath="Name"
-                              Width="130" 
-                              Height="26"
-                              BorderThickness="0"
-                              VerticalContentAlignment="Center"
-                              Margin="0,0,6,0" />
-                    
-                    <Button Content="↻" 
-                            Command="{Binding RefreshOutputDevicesCommand}" 
-                            Style="{StaticResource SmallTrackButtonStyle}" 
-                            ToolTip="{l:Tr Tip_RefreshDevices}"
-                            FontSize="14"
-                            Padding="6,2" />
+                    <Slider Minimum="0" Maximum="1" Value="{Binding Volume}" Width="90" VerticalAlignment="Center" Style="{StaticResource SpotifySliderStyle}" />
+                    <TextBlock Text="{Binding VolumePercent, StringFormat={}{0}%}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Width="32" Margin="8,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>
